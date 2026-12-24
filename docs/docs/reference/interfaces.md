@@ -97,6 +97,8 @@ The options at the end of a call are optional. [Background work](background-work
 | The configuration, or a struct in it | `Validate() error` | For a rule about more than one field |
 | A string type with fixed values, such as `Role` | `Values() []Role` | gusset then refuses each other value, in an input and in the configuration |
 | A type in a path, a query or a header | `UnmarshalText(text []byte) error` | If it is not text, a number or a bool |
+| A repository | The [five methods](../guide/sessions.md#write-the-queries) of `session.Store` | Required for `session.Module` |
+| The struct of the sessions | The embedded `session.Fields` | Required for `session.Module`. Without it, the compiler refuses the struct. |
 | A job | `OrderKey() string` | If the jobs of one thing must run [in order](../guide/background-work.md#keep-jobs-in-order) |
 
 Jobs, events and outputs are normal structs without required fields. The user type is each struct, also without fields.
@@ -113,6 +115,7 @@ Jobs, events and outputs are normal structs without required fields. The user ty
 | A rule names an unknown layer | `Rules: no module has the layer "controler"` |
 | No component has the type | `services.ProjectService needs *repositories.ProjectRepository, and no module builds it. Add its constructor to a layer` |
 | No component has the methods of the interface | `services.FileService needs repositories.Storage, and no component has its methods. Add the constructor of one that has them` |
+| `session.Module` without its repository | `session.Sessions[schema.Session] needs session.Store[schema.Session], and no component has its methods. Add the constructor of one that has them` |
 | Two components have the methods of the interface | `services.FileService needs repositories.Storage, and 2 components have its methods: repositories.DiskStorage, repositories.S3Storage. Add a constructor that returns repositories.Storage` |
 | Two components need each other | `services.A needs providers.B needs providers.C needs services.A. Remove one of these parameters` |
 | Wrong method name | `services.ProjectService.RegisterHandler: unknown method. Did you mean RegisterHandlers?` |

@@ -3,10 +3,10 @@ package middleware
 import (
 	"context"
 	"net/http"
-	"strings"
 
-	"github.com/bwees/gusset/apperr"
+	"github.com/bwees/gusset/example/todo/schema"
 	"github.com/bwees/gusset/example/todo/services"
+	"github.com/bwees/gusset/session"
 	"github.com/bwees/gusset/web"
 )
 
@@ -14,20 +14,22 @@ import (
 const SessionCookie = "session"
 
 // SignIn finds the current user for routes and live events.
-type SignIn struct{ auth *services.AuthService }
+type SignIn struct {
+	sessions *session.Sessions[schema.Session]
+}
 
-func NewSignIn(auth *services.AuthService) *SignIn { return &SignIn{auth: auth} }
+func NewSignIn(sessions *session.Sessions[schema.Session]) *SignIn {
+	return &SignIn{sessions: sessions}
+}
 
 func (m *SignIn) RegisterInputs(in *web.Inputs) {
 	in.SignIn(m.currentUser, web.Cookie(SessionCookie), web.Bearer)
 }
 
 func (m *SignIn) currentUser(ctx context.Context, r *http.Request) (services.CurrentUser, error) {
-	if token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
-		return m.auth.Current(ctx, token)
+	session, err := m.sessions.Find(ctx, web.Token(r, SessionCookie))
+	if err != nil {
+		return services.CurrentUser{}, err
 	}
-	if cookie, err := r.Cookie(SessionCookie); err == nil {
-		return m.auth.Current(ctx, cookie.Value)
-	}
-	return services.CurrentUser{}, apperr.Unauthorized("sign in first")
+	return services.CurrentUser{ID: session.UserID, Name: session.User.Name, Role: session.User.Role, Session: session}, nil
 }

@@ -134,12 +134,12 @@ The requests do not use a network, but they pass through all middleware. The ref
 
 ### Write the method As
 
-gusset does not know your [sign-in](sign-in.md), so `As` is code of your application. It makes a real session with your own service:
+gusset does not know your [sign-in](sign-in.md), so `As` is code of your application. It makes a real [session](sessions.md):
 
 ```go title="todotest/todotest.go"
 func (a *App) As(user schema.User) *gussettest.Client {
 	a.T.Helper()
-	token, err := a.Get[*services.AuthService]().StartSession(a.T.Context(), user.ID)
+	token, err := a.Get[*session.Sessions[schema.Session]]().Start(a.T.Context(), &schema.Session{UserID: user.ID})
 	if err != nil {
 		a.T.Fatal(err)
 	}

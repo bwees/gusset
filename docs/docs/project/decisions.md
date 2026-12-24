@@ -89,9 +89,12 @@ Page: [Error codes](../reference/errors.md).
 
 ## Sign-in
 
-Pages: [Sign-in](../guide/sign-in.md), [Example: passwords and sessions](../guide/passwords-and-sessions.md).
+Pages: [Sign-in](../guide/sign-in.md), [Sessions](../guide/sessions.md), [Example: passwords and sessions](../guide/passwords-and-sessions.md).
 
-- gusset has a hook: your function says who sends a request. Users, sessions and API keys are code of your application. *You decided this.*
+- gusset has a hook: your function says who sends a request. Users and API keys are code of your application. *You decided this.*
+- The package `gusset/session` has the rules of a session, and a repository of your application is its store. The table stays yours, so it has your typed IDs and your own columns. *You decided this.*
+- The handler of the sign-in returns the cookie itself, so that the code shows it.
+- An API key is a user in the hook, with the permissions of `Can`. gusset has no second system for keys.
 - The package `gusset/secret` has the hash of a password, the hash of a token and a limit for wrong attempts. They are the same in each application, and an error in them is a security problem. *You decided this.*
 - After too many wrong attempts, the answer is a 429, and not a longer wait. 100 attempts at the same moment all wait the same time, so a wait stops only a polite attacker.
 - gusset has three access rules: `web.Public`, `web.SignedIn` and `web.Needs`. There is no rule for administrators, because "administrator" is a permission of your application.
@@ -147,7 +150,7 @@ Page: [Live events](../guide/live-events.md).
 Pages: [Test your application](../guide/testing.md), [Time, jobs and live events in tests](../guide/testing-background-work.md), [Test kit](../reference/test-kit.md).
 
 - A test starts the complete application with `app.New`, the same function as `main`. Only outside systems are fakes.
-- gusset does not know your sign-in. Your test package has one small method, `As`, that makes a real session with your own service.
+- gusset does not know your sign-in. Your test package has one small method, `As`, that makes a real session.
 - The time of a test stands still. Only `a.Advance` moves it. For this, your code uses `gusset.Clock` and not `time.Now`.
 - The test kit does not know your database. Your test package gives each test a new one through the configuration.
 - Work that gave up fails the test, also when the test does not look at it.

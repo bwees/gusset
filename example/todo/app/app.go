@@ -9,8 +9,10 @@ import (
 	"github.com/bwees/gusset/example/todo/middleware"
 	"github.com/bwees/gusset/example/todo/providers"
 	"github.com/bwees/gusset/example/todo/repositories"
+	"github.com/bwees/gusset/example/todo/schema"
 	"github.com/bwees/gusset/example/todo/services"
 	"github.com/bwees/gusset/river"
+	"github.com/bwees/gusset/session"
 	"github.com/bwees/gusset/web"
 )
 
@@ -27,7 +29,7 @@ const (
 
 func New(c config.Config) gusset.App {
 	return gusset.App{
-		Modules: []gusset.Module{todo, web.Module(c.Web), river.Module(river.SQLite)},
+		Modules: []gusset.Module{todo, web.Module(c.Web), river.Module(river.SQLite), session.Module[schema.Session](c.Session)},
 		Rules: gusset.Rules{
 			Controller: {Service, Provider},
 			Middleware: {Service, Provider},

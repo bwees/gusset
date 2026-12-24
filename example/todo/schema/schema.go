@@ -4,6 +4,8 @@ package schema
 import (
 	"time"
 
+	"github.com/bwees/gusset/session"
+
 	"github.com/skudra-go/ant"
 )
 
@@ -57,13 +59,14 @@ func (Role) Values() []Role { return []Role{RoleAdmin, RoleMember, RoleGuest} }
 // Session is one device that is signed in.
 type Session struct {
 	Model[Session]
-	UserID    UserID
-	User      *User
-	TokenHash string `ant:"unique"`
+	UserID UserID
+	User   *User
+	session.Fields
 }
 
 func (Session) Configure(b *ant.ModelBuilder[Session]) {
 	b.BelongsTo(&Sessions.User).OnDelete(ant.Cascade)
+	b.Index(&Sessions.TokenHash).Unique()
 }
 
 type Project struct {

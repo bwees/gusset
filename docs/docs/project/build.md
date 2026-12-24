@@ -25,7 +25,7 @@ An application sees few packages. Behind them, each difficult problem has one in
 your application
    │ uses
    ▼
-gusset      web      river      broadcast      secret      gussettest      apperr      patch
+gusset      web      river      broadcast      session      secret      gussettest      apperr      patch
    │         │         │            │              │
    ▼         ▼         ▼            ▼              ▼
 app   config   command   jobs   events   tx   input   schema   socketio   metrics   logs

@@ -49,7 +49,7 @@ gusset is new. Before version 1, a change can break your application. [Upgrade](
 
 ## What is not in it
 
-gusset has what almost each web application needs, and nothing that is different in each application. So you select the database, and the library for queries and migrations. Users, passwords and sessions are also your code. The [example](guide/passwords-and-sessions.md) shows one complete way.
+gusset has what almost each web application needs, and nothing that is different in each application. So you select the database, and the library for queries and migrations. Users and the sign-in are also your code. The [example](guide/passwords-and-sessions.md) shows one complete way.
 
 For mail, file storage, caches and traces, see [Libraries](reference/libraries.md).
 

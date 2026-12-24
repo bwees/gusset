@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -94,7 +95,7 @@ func connect(all []*constructor, fakes []any, hints map[reflect.Type]string) ([]
 			from, err := find(all, c, want, hints)
 			s := source{constructor: from}
 			if c.layer != PartLayer && want.Kind() == reflect.Interface {
-				wanted = append(wanted, want.String())
+				wanted = append(wanted, text(want))
 				if fake, ok := fakeFor(want); ok {
 					s.fake, err = fake, nil
 				}
@@ -130,18 +131,18 @@ func find(all []*constructor, c *constructor, want reflect.Type, hints map[refle
 	}
 	switch hint := hints[want]; {
 	case hint != "":
-		return nil, fmt.Errorf("%s needs %s, but %s", short(c.out), want, hint)
+		return nil, fmt.Errorf("%s needs %s, but %s", short(c.out), text(want), hint)
 	case want.Kind() != reflect.Interface:
-		return nil, fmt.Errorf("%s needs %s, and no module builds it. Add its constructor to a layer", short(c.out), want)
+		return nil, fmt.Errorf("%s needs %s, and no module builds it. Add its constructor to a layer", short(c.out), text(want))
 	case len(matches) == 0:
-		return nil, fmt.Errorf("%s needs %s, and no component has its methods. Add the constructor of one that has them", short(c.out), want)
+		return nil, fmt.Errorf("%s needs %s, and no component has its methods. Add the constructor of one that has them", short(c.out), text(want))
 	case len(matches) > 1:
 		names := make([]string, len(matches))
 		for i, m := range matches {
 			names[i] = short(m.out)
 		}
 		slices.Sort(names)
-		return nil, fmt.Errorf("%s needs %s, and %d components have its methods: %s. Add a constructor that returns %s", short(c.out), want, len(matches), strings.Join(names, ", "), want)
+		return nil, fmt.Errorf("%s needs %s, and %d components have its methods: %s. Add a constructor that returns %s", short(c.out), text(want), len(matches), strings.Join(names, ", "), text(want))
 	}
 	return matches[0], nil
 }
@@ -217,4 +218,8 @@ func list(names []string, empty string) string {
 	return strings.Join(names, ", ")
 }
 
-func short(t reflect.Type) string { return strings.TrimPrefix(t.String(), "*") }
+// folders is the part of a type parameter that Go adds, such as in session.Store[github.com/bwees/todo/schema.Session].
+var folders = regexp.MustCompile(`[^\[\]*,/]+/`)
+
+func text(t reflect.Type) string  { return folders.ReplaceAllString(t.String(), "") }
+func short(t reflect.Type) string { return strings.TrimPrefix(text(t), "*") }

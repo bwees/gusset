@@ -1,7 +1,7 @@
 {
   "format": 1,
   "dialect": "sqlite",
-  "latest": "0001_initial",
+  "latest": "0002_session_times",
   "tables": [
     {
       "name": "notifications",
@@ -187,6 +187,14 @@
         {
           "name": "token_hash",
           "type": "text"
+        },
+        {
+          "name": "started_at",
+          "type": "datetime"
+        },
+        {
+          "name": "used_at",
+          "type": "datetime"
         }
       ],
       "primaryKey": {
@@ -195,15 +203,16 @@
           "id"
         ]
       },
-      "uniques": [
-        {
-          "name": "sessions_token_hash_key",
-          "columns": [
-            "token_hash"
-          ]
-        }
-      ],
       "indexes": [
+        {
+          "name": "sessions_token_hash_idx",
+          "parts": [
+            {
+              "column": "token_hash"
+            }
+          ],
+          "unique": true
+        },
         {
           "name": "sessions_user_id_idx",
           "parts": [

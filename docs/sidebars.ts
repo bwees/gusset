@@ -12,6 +12,7 @@ const sidebars: SidebarsConfig = {
       "guide/output",
       "guide/errors",
       "guide/sign-in",
+      "guide/sessions",
       "guide/passwords-and-sessions",
       "guide/api-document",
       "guide/web-application",

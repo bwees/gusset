@@ -87,7 +87,10 @@ Tested:
 
 - The user and the permission come before the body. An error of the database is a 500, not a 401.
 - A public route with and without a user.
-- The todo application: the first administrator, sign-in with a cookie, and a session that ends after 90 days.
+- The todo application: the first administrator, and sign-in with a cookie.
+- Sessions: the end after 90 days without use and after 400 days with use, a short time limit, the removal of old rows, one write each hour, an error of the store, and a rollback.
+- On Postgres, two applications with one table: a session of the first one works in the second one, and its end closes the live connection there.
+- An API key: its permissions, and a route that no key can use.
 - A guest who cannot write, and a new password that ends sessions and live connections.
 - A user who changes the password. The sessions end, and the new password works.
 - The startup errors, except `web.Needs` without `Can`.
