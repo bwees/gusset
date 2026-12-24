@@ -41,6 +41,14 @@ Before version 1, a change that breaks applications increases the second number:
 
 > **The check tags and `Values` have an effect in the configuration.** *Startup error, only for a wrong value.*
 
+> **`web.File` and `web.Stream` have more fields.** *Compiler error, only for a literal without field names.*
+> Before: `web.Stream{"tasks.csv", write}`
+> After: `web.Stream{Name: "tasks.csv", Write: write}`
+
+> **gusset adds `Secure` to each cookie of a `web.Response` over HTTPS.** *No message.* A site with HTTP and HTTPS on one host name needs two cookies.
+
+> **A `web.File` with `Modified` has an `ETag`.** *No message.* A header `ETag` in a `web.Response` replaces it.
+
 ## Know the tables of gusset
 
 gusset never changes the tables of your application. Only an application with [`river.Module`](../guide/background-work.md#keep-jobs-after-a-restart) has tables of gusset: `river_…` for jobs, and `gusset_schedule` for schedules.

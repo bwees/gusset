@@ -119,6 +119,25 @@ There is no limit for each account. Count the requests in your service, and retu
 return gusset.None{}, &apperr.Error{Kind: apperr.KindTooManyRequests, RetryAfter: time.Minute}
 ```
 
+## Use a short address
+
+A link that a person gets must be short. With `Root`, gusset does not add `/api`:
+
+```go source="http_test.go"
+r.Get("/s/{token}/file", c.shared, web.Route{Access: web.Public(), Root: true})
+```
+
+```go source="http_test.go"
+func (c *TaskController) shared(ctx context.Context, in ByToken) (web.File, error) {
+	file, content, err := c.shares.Open(ctx, in.Token)
+	return web.File{Name: file.Name, Type: file.Type, Modified: file.CreatedAt, Content: content, Download: true}, err
+}
+```
+
+All other parts of the route are the same: the access rule, the input, the errors and the OpenAPI document. Use `Root` also for a webhook, or for a path below `/.well-known/`. The path cannot begin with `/api`, `/livez` or `/readyz`.
+
+The token in such a path is a secret. gusset never writes it to the [log](observability.md#know-the-lines-of-gusset).
+
 ## Use a normal HTTP handler
 
 Some protocols do not fit an input struct and an output: a WebSocket for an agent, an upload in parts, or a library with its own `http.Handler`. Use `r.Handle` for them:
@@ -139,10 +158,14 @@ func (c *TaskController) file(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
-- The first parameter is a pattern of `http.ServeMux` with the complete path. gusset does not add `/api`, so a public link can be short. A pattern without a method, such as `/api/uploads/`, gets all methods.
+- The first parameter is a pattern of `http.ServeMux` with the complete path. gusset does not add `/api`. A pattern without a method, such as `/api/uploads/`, gets all methods.
 - `Access` and `RateLimit` work as for each other route. `MaxBody` and `Timeout` have no default here.
 - `web.UserOf` returns the signed-in user, and `web.WriteError` writes an error in the usual form.
 - The route is not in the OpenAPI document.
+
+:::warning
+Outside `/api`, gusset adds no content policy to such a route. If the handler shows a file of a user, the script in an HTML file runs with the rights of your page. Use a [typed route](output.md#send-a-file), or set the header `Content-Security-Policy: sandbox`.
+:::
 
 ## Next
 

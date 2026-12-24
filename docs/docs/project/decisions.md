@@ -70,6 +70,9 @@ Pages: [Routes](../guide/routes.md), [Input](../guide/input.md), [Output](../gui
 - `POST` answers 201, and a handler without output answers 204.
 - A file upload is the raw body of the request, not a form. gusset gives it to the handler as a stream.
 - A normal `http.Handler` can be a route, with the same access rule. Real applications have protocols that do not fit an input and an output.
+- A route with `Root` has no `/api` before its path, for a link that a person gets. All other parts are the same.
+- Each typed route sends a content policy that permits nothing. A user can thus upload an HTML file, and no option is necessary.
+- gusset does not know the public address of the application. A link in a mail uses a variable of the application, because an attacker can write each `Host`.
 - Services return errors from the small package `apperr`. A service never imports `web`. *You approved the name.*
 - The API has no version in its path. Add fields and routes, and do not change old ones.
 - Pages of other origins cannot use the API. `WEB_ORIGINS` lists the exceptions, and it is the only setting for CORS. *You decided that CORS is in the first version.*

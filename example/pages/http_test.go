@@ -51,7 +51,10 @@ type Imported struct {
 	Added int `json:"added"`
 }
 
-type TaskController struct{ known map[string]bool }
+type TaskController struct {
+	known  map[string]bool
+	shares ShareService
+}
 
 func (c *TaskController) RegisterRoutes(r *web.Router) {
 	r.Get("/today", c.today, web.Route{Access: web.Public()})
@@ -61,6 +64,7 @@ func (c *TaskController) RegisterRoutes(r *web.Router) {
 		Also:   []int{http.StatusOK},
 	})
 	r.Post("/busy", c.busy, web.Route{Access: web.Public()})
+	r.Get("/s/{token}/file", c.shared, web.Route{Access: web.Public(), Root: true})
 	r.Handle("GET /files/{name}", http.HandlerFunc(c.file), web.Route{Access: web.SignedIn()})
 }
 
@@ -72,6 +76,30 @@ func (c *TaskController) file(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.ServeContent(w, r, r.PathValue("name"), time.Time{}, content)
+}
+
+type ByToken struct {
+	Token string `path:"token"`
+}
+
+func (c *TaskController) shared(ctx context.Context, in ByToken) (web.File, error) {
+	file, content, err := c.shares.Open(ctx, in.Token)
+	return web.File{Name: file.Name, Type: file.Type, Modified: file.CreatedAt, Content: content, Download: true}, err
+}
+
+type SharedFile struct {
+	Name, Type string
+	CreatedAt  time.Time
+}
+
+type ShareService struct{}
+
+// Open has one link.
+func (ShareService) Open(_ context.Context, token string) (SharedFile, io.ReadSeekCloser, error) {
+	if token != "abc" {
+		return SharedFile{}, nil, apperr.NotFound("this link does not exist")
+	}
+	return SharedFile{"garden.mp4", "video/mp4", time.Date(2035, 1, 1, 0, 0, 0, 0, time.UTC)}, web.Bytes("a video"), nil
 }
 
 // open has one file for Ann.
@@ -130,6 +158,10 @@ func TestRoutesOfThePages(t *testing.T) {
 		t.Errorf("time zone %q", got)
 	}
 	if got := browser.Do("GET", "/tasks/export", nil); !strings.HasSuffix(got.Body.String(), "roses\n") || !strings.Contains(got.Header().Get("Content-Disposition"), "tasks.csv") {
+		t.Errorf("%v %s", got.Header(), got.Body)
+	}
+	got := browser.Root().Do("GET", "/s/abc/file", nil)
+	if got.Body.String() != "a video" || got.Header().Get("Content-Type") != "video/mp4" {
 		t.Errorf("%v %s", got.Header(), got.Body)
 	}
 	if got := browser.Do("POST", "/busy", nil); got.Code != http.StatusTooManyRequests || got.Header().Get("Retry-After") != "60" {

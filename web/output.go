@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"encoding/json/v2"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"path"
 	"reflect"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/bwees/gusset"
@@ -42,18 +44,23 @@ func (r Response[T]) parts() (any, http.Header, []*http.Cookie, int) {
 }
 func (Response[T]) body() reflect.Type { return reflect.TypeFor[T]() }
 
-// File is an output with content. It supports Range requests. The content type comes from the Name.
+// File is an output with content. It supports Range requests. No script in it runs, also when a user uploaded it.
 type File struct {
-	Name     string
+	Name string
+	// Type is the content type. The default comes from the Name.
+	Type string
+	// Modified lets a client keep the file, and continue a download only if the file is the same.
 	Modified time.Time
 	Content  io.ReadSeekCloser
 	// Download makes the browser save the file, and not show it.
 	Download bool
 }
 
-// Stream is an output of unknown length, such as an archive. An error after the first byte ends the connection.
+// Stream is an output that a function writes, such as an archive. An error after the first byte ends the connection.
 type Stream struct {
-	Name  string
+	Name string
+	// Size is the exact number of bytes, so that a browser shows the progress. 0 is not known.
+	Size  int64
 	Write func(w io.Writer) error
 }
 
@@ -111,7 +118,7 @@ func send(w http.ResponseWriter, r *http.Request, statuses []int, out any) error
 			status = selected
 		}
 		for _, cookie := range cookies {
-			http.SetCookie(w, cookie)
+			setCookie(w, r, cookie)
 		}
 	}
 	switch v := out.(type) {
@@ -139,7 +146,14 @@ func sendFile(w http.ResponseWriter, r *http.Request, status int, f File, extra 
 		return fmt.Errorf("the web.File %q has no Content", f.Name)
 	}
 	defer f.Content.Close()
-	describeFile(w.Header(), f.Name, f.Download)
+	describeFile(w.Header(), f.Name, f.Type, f.Download)
+	if !f.Modified.IsZero() {
+		size, err := f.Content.Seek(0, io.SeekEnd) // ServeContent goes back to the start
+		if err != nil {
+			return err
+		}
+		w.Header().Set("ETag", fmt.Sprintf(`"%x-%x"`, f.Modified.UnixNano(), size))
+	}
 	setHeaders(w, extra)
 	if status != http.StatusOK {
 		w = &withStatus{w, status}
@@ -164,17 +178,37 @@ func (w *withStatus) WriteHeader(status int) {
 func (w *withStatus) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func sendStream(w http.ResponseWriter, r *http.Request, status int, s Stream, extra http.Header) error {
-	describeFile(w.Header(), s.Name, true)
+	describeFile(w.Header(), s.Name, "", true)
+	w.Header().Set("X-Accel-Buffering", "no") // nginx writes the complete stream to its disk without this
+	if s.Size > 0 {
+		w.Header().Set("Content-Length", strconv.FormatInt(s.Size, 10))
+	}
 	setHeaders(w, extra)
 	w.WriteHeader(status)
 	if r.Method == http.MethodHead {
 		return nil
 	}
-	if err := s.Write(w); err != nil {
+	sent := &counter{Writer: w}
+	err := s.Write(sent)
+	if err == nil && s.Size > 0 && sent.bytes != s.Size {
+		err = fmt.Errorf("Write sent %d bytes, and Size is %d", sent.bytes, s.Size)
+	}
+	if err != nil {
 		slog.ErrorContext(r.Context(), "stream failed", routeAttr(r), "error", err)
 		panic(http.ErrAbortHandler) // the client then knows that the content is not complete
 	}
 	return nil
+}
+
+type counter struct {
+	io.Writer
+	bytes int64
+}
+
+func (c *counter) Write(p []byte) (int, error) {
+	n, err := c.Writer.Write(p)
+	c.bytes += int64(n)
+	return n, err
 }
 
 func sendJSON(w http.ResponseWriter, r *http.Request, status int, out any, extra http.Header) error {
@@ -205,12 +239,9 @@ func compress(content []byte) []byte {
 	return small.Bytes()
 }
 
-func describeFile(h http.Header, name string, download bool) {
+func describeFile(h http.Header, name, kind string, download bool) {
 	h.Set("Cache-Control", privateContent)
-	h.Set("Content-Type", unknownContent)
-	if kind := mime.TypeByExtension(path.Ext(name)); kind != "" {
-		h.Set("Content-Type", kind)
-	}
+	h.Set("Content-Type", cmp.Or(kind, mime.TypeByExtension(path.Ext(name)), unknownContent))
 	if download {
 		h.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
 	}

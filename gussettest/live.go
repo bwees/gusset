@@ -51,7 +51,7 @@ func (c *Client) Live() *Live {
 	ctx, cancel := context.WithTimeout(c.t.Context(), liveWait)
 	defer cancel()
 	var err error
-	l.socket, _, err = websocket.Dial(ctx, server.URL+liveTransport, &websocket.DialOptions{HTTPHeader: c.headers()})
+	l.socket, _, err = websocket.Dial(ctx, server.URL+liveTransport, &websocket.DialOptions{HTTPHeader: c.headers(liveTransport)})
 	if err != nil {
 		c.t.Fatalf("live connection: %v", err)
 	}

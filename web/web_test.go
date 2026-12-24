@@ -354,6 +354,89 @@ func TestOutput(t *testing.T) {
 	}
 }
 
+type byToken struct {
+	Token string `path:"token"`
+}
+
+func TestAShortAddress(t *testing.T) {
+	s := serve(t, web.Config{}, func(r *web.Router) {
+		r.Get("/s/{token}", func(_ context.Context, in byToken) (web.File, error) {
+			if in.Token != "abc" {
+				return web.File{}, apperr.Gone("this link has expired")
+			}
+			return web.File{Name: "plan.html", Content: web.Bytes("<script>"), Modified: time.Unix(1, 5)}, nil
+		}, web.Route{Access: web.Public(), Root: true, ID: "shared"})
+	})
+	got := call(s, "GET", "/s/abc", "")
+	policy, tag := got.Header().Get("Content-Security-Policy"), got.Header().Get("ETag")
+	if got.Code != 200 || got.Body.String() != "<script>" || !strings.Contains(policy, "sandbox") || !strings.Contains(policy, "default-src 'none'") {
+		t.Errorf("%d %s %v", got.Code, got.Body, got.Header())
+	}
+	if got := call(s, "GET", "/s/abc", "", "If-None-Match", tag); got.Code != 304 {
+		t.Errorf("%d for the ETag %s", got.Code, tag)
+	}
+	if got := call(s, "GET", "/s/abc", "", "Range", "bytes=1-", "If-Range", `"an older one"`); got.Code != 200 {
+		t.Errorf("%d: a download continues with a different version", got.Code)
+	}
+	if got := call(s, "GET", "/s/x", ""); got.Problem.Code != "gone" || got.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("%d %v", got.Code, got.Header())
+	}
+	if got := call(s, "GET", "/api/s/abc", ""); got.Code != 404 {
+		t.Error("the route also has an address below /api")
+	}
+	if document := compact(t, call(s, "GET", "/api/openapi.json", "").Body.Bytes()); !strings.Contains(document, `"/s/{token}":{`) {
+		t.Error(document)
+	}
+	for _, own := range []string{"/api", "/livez", "/readyz"} {
+		_, err := newServer(web.Config{}, &clock.Clock{}, routes(func(r *web.Router) { r.Get(own+"/x", ok, web.Route{Access: web.Public(), Root: true}) }))
+		if want := "GET " + own + "/x: a route with Root cannot begin with " + own; err == nil || err.Error() != want {
+			t.Errorf("got %v, want %s", err, want)
+		}
+	}
+}
+
+func TestTheSizeOfAStream(t *testing.T) {
+	size := int64(3)
+	server := httptest.NewServer(serve(t, web.Config{}, func(r *web.Router) {
+		r.Get("/zip", func(context.Context, nothing) (web.Stream, error) {
+			return web.Stream{Name: "a.zip", Size: size, Write: func(w io.Writer) error { _, err := io.WriteString(w, "zip"); return err }}, nil
+		}, web.Route{Access: web.Public(), ID: "zip"})
+	}))
+	defer server.Close()
+	for announced, complete := range map[int64]bool{3: true, 2: false, 4: false, 0: true} {
+		size = announced
+		r, err := http.Get(server.URL + "/api/zip")
+		if err == nil {
+			_, err = io.ReadAll(r.Body)
+			r.Body.Close()
+		}
+		if complete != (err == nil) {
+			t.Errorf("Size %d for 3 bytes: %v", announced, err)
+		} else if complete && (r.ContentLength != 3 || r.Header.Get("X-Accel-Buffering") != "no") {
+			t.Errorf("Size %d: %d %v", announced, r.ContentLength, r.Header)
+		}
+	}
+}
+
+func TestCookies(t *testing.T) {
+	s := serve(t, web.Config{}, func(r *web.Router) {
+		r.Post("/login", func(context.Context, nothing) (web.Response[gusset.None], error) {
+			return web.Response[gusset.None]{Cookies: []*http.Cookie{web.NewCookie("session", "a", time.Hour), web.NewCookie("old", "", -1)}}, nil
+		}, web.Route{Access: web.Public(), ID: "login"})
+	})
+	for proto, secure := range map[string]string{"http": "", "https": "; Secure"} {
+		r := httptest.NewRequest("POST", "/api/login", nil)
+		r.RemoteAddr = "127.0.0.1:1"
+		r.Header.Set("X-Forwarded-Proto", proto)
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		want := []string{"session=a; Path=/; Max-Age=3600; HttpOnly" + secure + "; SameSite=Lax", "old=; Path=/; Max-Age=0; HttpOnly" + secure + "; SameSite=Lax"}
+		if got := w.Header()["Set-Cookie"]; !slices.Equal(got, want) {
+			t.Errorf("%s: %q", proto, got)
+		}
+	}
+}
+
 func TestErrors(t *testing.T) {
 	logs := captureLogs(t, slog.LevelInfo)
 	full := apperr.New(apperr.KindConflict, "album_full", "the album is full")
@@ -458,9 +541,6 @@ func captureLogs(t *testing.T, level slog.Level) *bytes.Buffer {
 
 func TestNoLogLineHasThePath(t *testing.T) {
 	const token = "secret-token"
-	type byToken struct {
-		Token string `path:"token"`
-	}
 	logs := captureLogs(t, slog.LevelDebug)
 	s := serve(t, web.Config{}, func(r *web.Router) {
 		public := web.Route{Access: web.Public(), ID: "a"}

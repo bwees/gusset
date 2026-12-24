@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	host      = "http://app.test"
+	host      = "app.test"
 	apiPrefix = "/api"
 )
 
@@ -36,6 +36,7 @@ type Client struct {
 	header  http.Header
 	jar     http.CookieJar
 	address string
+	prefix  string
 }
 
 func newClient(t testing.TB, handler http.Handler) *Client {
@@ -43,7 +44,7 @@ func newClient(t testing.TB, handler http.Handler) *Client {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &Client{t: t, handler: handler, header: http.Header{}, jar: jar, address: nextAddress()}
+	return &Client{t: t, handler: handler, header: http.Header{}, jar: jar, address: nextAddress(), prefix: apiPrefix}
 }
 
 func nextAddress() string {
@@ -55,9 +56,16 @@ func nextAddress() string {
 // With is a new client that sends one more header with each request. It has no cookies.
 func (c *Client) With(name, value string) *Client {
 	out := newClient(c.t, c.handler)
-	out.header, out.address = c.header.Clone(), c.address
+	out.header, out.address, out.prefix = c.header.Clone(), c.address, c.prefix
 	out.header.Set(name, value)
 	return out
+}
+
+// Root is the same client for complete paths, without /api. Use it for a route with Root.
+func (c *Client) Root() *Client {
+	out := *c
+	out.prefix = ""
+	return &out
 }
 
 func (c *Client) Get[Out any](path string, in any) Out {
@@ -123,7 +131,7 @@ func (c *Client) do(method, path string, in any) (*httptest.ResponseRecorder, st
 		in = struct{}{}
 	}
 	var log bytes.Buffer
-	r, err := input.NewRequest(testlog.With(c.t.Context(), &log), method, apiPrefix+path, in)
+	r, err := input.NewRequest(testlog.With(c.t.Context(), &log), method, c.prefix+path, in)
 	if err != nil {
 		c.t.Fatalf("%s %s: %v", method, path, err)
 	}
@@ -140,7 +148,7 @@ func (c *Client) do(method, path string, in any) (*httptest.ResponseRecorder, st
 // /api/uploads/7. Use it for a route from Router.Handle.
 func (c *Client) Send(r *http.Request) *httptest.ResponseRecorder {
 	r.RemoteAddr = c.address
-	for name, values := range c.headers() {
+	for name, values := range c.headers(r.URL.Path) {
 		r.Header[name] = append(r.Header[name], values...)
 	}
 	w := httptest.NewRecorder()
@@ -148,18 +156,15 @@ func (c *Client) Send(r *http.Request) *httptest.ResponseRecorder {
 		r.Body = http.NoBody // as a real server does
 	}
 	c.handler.ServeHTTP(w, r)
-	c.jar.SetCookies(site(), w.Result().Cookies())
+	c.jar.SetCookies(site(r.URL.Path), w.Result().Cookies())
 	return w
 }
 
-func site() *url.URL {
-	u, _ := url.Parse(host + "/api/")
-	return u
-}
+func site(path string) *url.URL { return &url.URL{Scheme: "http", Host: host, Path: path} }
 
-func (c *Client) headers() http.Header {
+func (c *Client) headers(path string) http.Header {
 	out := c.header.Clone()
-	for _, cookie := range c.jar.Cookies(site()) {
+	for _, cookie := range c.jar.Cookies(site(path)) {
 		out.Add("Cookie", cookie.Name+"="+cookie.Value)
 	}
 	return out

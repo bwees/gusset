@@ -27,6 +27,7 @@ r.Post("/auth/login", c.login, web.Route{
 | `RateLimit` | `web.RateLimit` | None | `Requests` in the time `Per`, for each client address |
 | `MaxBody` | `int64` | 10 MB | The largest body in bytes. An upload must set it. |
 | `Timeout` | `time.Duration` | 60 s, and none for streams | The time until the `ctx` of the handler ends |
+| `Root` | `bool` | `false` | Serves the path [without `/api`](../guide/routes.md#use-a-short-address) |
 | `ID` | `string` | Service and method, such as `projectCreate` | The operation ID, and the function in a generated client |
 | `Summary` | `string` | None | The text in the OpenAPI document |
 | `Deprecated` | `bool` | `false` | The mark in the OpenAPI document |
@@ -80,18 +81,20 @@ In an input, `omitempty` has the same effect as `omitzero`.
 | A `nil` list | `[]` |
 | `gusset.None` | 204, no body |
 | `web.File` | The content, with support for `Range` |
-| `web.Stream` | Content of unknown length |
+| `web.Stream` | Content that a function writes |
 | `web.Response[T]` | `T`, with headers, cookies or a status |
 
 | Type | Fields |
 |---|---|
-| `web.File` | `Name string`, `Modified time.Time`, `Content io.ReadSeekCloser`, `Download bool` |
-| `web.Stream` | `Name string`, `Write func(w io.Writer) error` |
+| `web.File` | `Name string`, `Type string`, `Modified time.Time`, `Content io.ReadSeekCloser`, `Download bool` |
+| `web.Stream` | `Name string`, `Size int64`, `Write func(w io.Writer) error` |
 | `web.Response[T]` | `Body T`, `Header http.Header`, `Cookies []*http.Cookie`, `Status int` |
 | `web.Client`, only in an input | `Address string`, `UserAgent string`, `Secure bool` |
 
-- The `Name` of a file decides its content type. `web.Bytes` makes a `Content` from a `string` or a `[]byte`.
+- The `Name` of a file decides its content type, unless `Type` is set. `web.Bytes` makes a `Content` from a `string` or a `[]byte`.
 - A browser always saves a `web.Stream`, and does not show it.
+- `web.NewCookie(name, value, lifetime)` makes a cookie with `HttpOnly`, `SameSite=Lax` and `Path=/`. With a lifetime below zero, the browser removes the cookie. With 0, it keeps the cookie until it closes.
+- gusset adds `Secure` to each cookie of a `web.Response` if the client uses HTTPS.
 - A `HEAD` request runs the handler, but not the function `Write` of a `web.Stream`.
 - The status is the one of the route. For a part of a file it is 206, and for an unchanged file 304.
 
@@ -140,9 +143,11 @@ The result of the sign-in function decides the response:
 | `X-Frame-Options: DENY` | Each response |
 | `Referrer-Policy: same-origin` | Each response |
 | `Cross-Origin-Resource-Policy: same-origin` | Each response |
-| `Cache-Control: no-store` | Below `/api` |
-| `Content-Security-Policy` that permits nothing | Below `/api`. An uploaded HTML file thus cannot run a script. |
-| `Cache-Control: private, no-cache` | `web.File` |
+| `Cache-Control: no-store` | Below `/api`, and a route with `Root` |
+| `Content-Security-Policy` that permits nothing | Below `/api`, and a route with `Root`. An uploaded HTML file thus cannot run a script. |
+| `Cache-Control: private, no-cache` | `web.File` and `web.Stream` |
+| `ETag`, from the time and the size | A `web.File` with `Modified` |
+| `X-Accel-Buffering: no`, so that nginx does not first write the content to its disk | `web.Stream` |
 
 If the client accepts gzip, gusset compresses JSON of 1 KB or more.
 
@@ -186,6 +191,7 @@ Each message about a route starts with its method and path, such as `GET /projec
 | `{id}` without a field | `the path has {id}, and services.ListProjects has no field with path:"id"` |
 | A field without `{id}` | `services.ProjectByID has path:"id", and the path has no {id}` |
 | Two fields with one name | `services.CreateTask has two fields with the name "id"` |
+| A route with `Root` and an address of gusset | `a route with Root cannot begin with /api` |
 | An option that a [normal handler](../guide/routes.md#use-a-normal-http-handler) cannot use | `a route with an http.Handler has only Access, RateLimit, MaxBody and Timeout` |
 | An upload without a limit | `a route with an upload needs MaxBody in web.Route` |
 | Only a part of a rate limit | `web.RateLimit needs Requests and Per, both above zero` |

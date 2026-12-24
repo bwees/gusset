@@ -91,7 +91,7 @@ These points are easy to forget when you write your own:
 - **Hash passwords with Argon2id.** A hash needs about 20 ms and 20 MB. Limit how many run at the same time.
 - **Check a password also for an unknown account.** The response then needs the same time, and an attacker cannot find accounts.
 - **Limit wrong passwords.** The example limits each address with a [rate limit](routes.md#limit-the-requests). It has no limit for each account.
-- **Protect the cookie.** It has `HttpOnly` and `SameSite=Lax`, and `Secure` on HTTPS. `web.Client` in the input says if the connection uses HTTPS.
+- **Protect the cookie.** It has `HttpOnly` and `SameSite=Lax`, and `Secure` on HTTPS. [`web.NewCookie`](output.md#set-a-cookie-or-a-header) does this.
 - **End the sessions** of a user after a new password.
 
 ## End the live connections of a session
