@@ -46,7 +46,7 @@ func (s *ReportService) RegisterHandlers(h *gusset.Handlers) {
 	h.Job(s.closeProject, gusset.HandlerOptions{WritesOnce: true})
 	h.Job(s.sendToCalendar)
 	h.Event(s.handlerGaveUp)
-	h.Schedule("@every 10m", s.refresh)
+	h.Every(10*time.Minute, s.refresh)
 	h.ScheduleFunc(s.summaryTimes, s.mailSummaries)
 	h.Run(s.readInbox)
 	h.Run(s.readSensors, gusset.RunOptions{EachProcess: true})

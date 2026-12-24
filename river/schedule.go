@@ -80,11 +80,15 @@ func (e *engine) plan(ctx context.Context, s jobs.Schedule, spec string, now tim
 		_, err := e.db.ExecContext(ctx, e.sql("DELETE FROM gusset_schedule WHERE name = $1"), s.Name)
 		return err
 	}
-	next, err := jobs.Next(spec, now)
-	if err != nil {
-		return err
+	next, onlyNew := now, ""
+	if !s.AtStart {
+		var err error
+		if next, err = jobs.Next(spec, now); err != nil {
+			return err
+		}
+		onlyNew = " WHERE gusset_schedule.spec <> excluded.spec"
 	}
-	_, err = e.db.ExecContext(ctx, e.sql(`INSERT INTO gusset_schedule (name, spec, next_run_at) VALUES ($1, $2, $3)
-		ON CONFLICT (name) DO UPDATE SET spec = excluded.spec, next_run_at = excluded.next_run_at WHERE gusset_schedule.spec <> excluded.spec`), s.Name, spec, next.UnixMilli())
+	_, err := e.db.ExecContext(ctx, e.sql(`INSERT INTO gusset_schedule (name, spec, next_run_at) VALUES ($1, $2, $3)
+		ON CONFLICT (name) DO UPDATE SET spec = excluded.spec, next_run_at = excluded.next_run_at`+onlyNew), s.Name, spec, next.UnixMilli())
 	return err
 }

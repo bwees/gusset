@@ -20,15 +20,23 @@ func (s *TaskService) clean(ctx context.Context) error {
 
 The todo application sends its mails each day at 07:00, and removes old tasks at 03:00. Both lines are in the method [`RegisterHandlers`](background-work.md) of the service.
 
-## Write the time
+## Repeat after an interval
 
-The text has the five fields of cron: minute, hour, day of the month, month, and day of the week. For an interval, write `@every`:
+`Every` runs a method at the start of the application, and then after each interval:
 
 ```go source="jobs_test.go"
-h.Schedule("@every 10m", s.refresh)
+h.Every(10*time.Minute, s.refresh)
 ```
 
-The shortest interval is 1 second.
+- The interval must have whole seconds. The shortest one is 1 second.
+- Each process makes one run at its start. If a run waits or works at that moment, the process adds none.
+- With `river.Module`, the start also moves the time of the next run. A restart at 10:59 thus does not cause a run at 10:59 and one more at 11:00.
+
+## Write the time
+
+The text of `Schedule` has the five fields of cron: minute, hour, day of the month, month, and day of the week.
+
+For an interval without a run at the start, write `@every 10m`. gusset ignores parts of a second there.
 
 The time zone is the one of the process, from the variable `TZ`. For a different one, write it before the fields: `CRON_TZ=Europe/Berlin 0 7 * * *`.
 
@@ -64,7 +72,7 @@ With `river.Module`, the time of the next run is in the database. This has these
 - **The application was down:** one run starts immediately, also when it missed ten. A daily backup thus occurs on a computer that is off each night. With jobs in memory, the schedule waits for the next time.
 - **Many processes:** exactly one process starts each run.
 - **You change the time:** gusset no longer uses the old one.
-- **You add a schedule:** the first run is at its next time, not at startup.
+- **You add a schedule:** the first run is at its next time, not at startup. Only [`Every`](#repeat-after-an-interval) runs at startup.
 
 ## Run a loop
 

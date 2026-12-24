@@ -15,9 +15,9 @@ Most changes that break an application are compiler errors, so an upgrade is sho
 
 An entry has this form:
 
-> **`h.Every` is now `h.Schedule`.** *Compiler error.*
-> Before: `h.Every(time.Hour, s.clean)`
-> After: `h.Schedule("@every 1h", s.clean)`
+> **`h.Remind` is now `h.Job`.** *Compiler error.*
+> Before: `h.Remind(s.mailDueTask)`
+> After: `h.Job(s.mailDueTask)`
 
 Before version 1, a change that breaks applications increases the second number: `0.3.0` to `0.4.0`. Each other change increases the third number.
 

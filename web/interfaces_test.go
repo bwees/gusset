@@ -66,6 +66,7 @@ func (c everyMethod) RegisterHandlers(h *gusset.Handlers) {
 	h.Event(c.onEvent)
 	h.EventEverywhere(c.onEvent)
 	h.Schedule("0 7 * * *", c.task)
+	h.Every(time.Hour, c.sweep)
 	h.ScheduleFunc(func(ctx context.Context) (string, error) { return "", nil }, c.otherTask)
 	h.Run(c.task, gusset.RunOptions{EachProcess: true})
 }
@@ -78,6 +79,7 @@ func (everyMethod) onJob(ctx context.Context, j job) error     { return nil }
 func (everyMethod) onEvent(ctx context.Context, e event) error { return nil }
 func (everyMethod) task(ctx context.Context) error             { return nil }
 func (everyMethod) otherTask(ctx context.Context) error        { return nil }
+func (everyMethod) sweep(ctx context.Context) error            { return nil }
 func (everyMethod) Migrate(ctx context.Context) error          { return nil }
 func (everyMethod) OnStart(ctx context.Context) error          { return nil }
 func (everyMethod) OnStop(ctx context.Context) error           { return nil }

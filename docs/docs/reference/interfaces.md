@@ -72,6 +72,7 @@ A wrong signature stops the startup, and so does an unknown name that starts wit
 | `h.Job(fn, gusset.HandlerOptions{})`, one time for each type | `func(ctx context.Context, job J) error` |
 | `h.Event(fn)` | `func(ctx context.Context, event E) error` |
 | `h.EventEverywhere(fn)` | `func(ctx context.Context, event E) error` |
+| `h.Every(interval, fn, gusset.HandlerOptions{})` | `func(ctx context.Context) error` |
 | `h.Schedule(times, fn, gusset.HandlerOptions{})` | `func(ctx context.Context) error` |
 | `h.ScheduleFunc(times, fn, gusset.HandlerOptions{})` | The same. `times` is `func(ctx context.Context) (string, error)`. |
 | `h.Run(fn, gusset.RunOptions{})` | `func(ctx context.Context) error` |

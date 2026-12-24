@@ -23,6 +23,7 @@ func (s *TaskService) RegisterHandlers(h *gusset.Handlers) {
 | `Job(fn, options)` | One time for each job |
 | `Event(fn)` | Inside `Publish`, in the process that publishes |
 | `EventEverywhere(fn)` | In each process, after the commit |
+| `Every(interval, fn, options)` | At the start of a process, and then after each interval |
 | `Schedule(times, fn, options)` | At the times of the expression |
 | `ScheduleFunc(times, fn, options)` | The same, but the expression can change while the application runs |
 | `Run(fn, options)` | All the time |
@@ -135,6 +136,7 @@ A browser adds the cookie for a page of each site. So the server compares the `O
 | One method two times | `handler name "services.TaskService.clean" is used two times` |
 | A function without a name | `services.TaskService.RegisterHandlers.func1 has no stable name. Use a method, or set HandlerOptions.Name` |
 | Wrong expression | `services.TaskService.clean: schedule "0 3 * *": expected exactly 5 fields, found 4: [0 3 * *]` |
+| An interval with a part of a second | `services.TaskService.refresh: Every needs whole seconds, got 1.5s` |
 | A negative option | `events.MailAssignee: Attempts, Timeout and Workers must not be negative` |
 | `WritesOnce` with jobs in memory | `events.CloseProject has WritesOnce, but the jobs are in memory. Add river.Module, or remove WritesOnce` |
 | `river.Module` without a constructor for `*sql.DB` | `river.engine needs *sql.DB, and no module builds it. Add its constructor to a layer` |

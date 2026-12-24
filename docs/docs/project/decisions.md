@@ -119,7 +119,7 @@ Pages: [Jobs](../guide/background-work.md), [Schedules and long tasks](../guide/
 - Jobs are in memory by default. `river.Module` keeps them in the database of your application.
 - With the module, a handler runs **at least once**. The option `WritesOnce` makes its database writes occur only one time.
 - Jobs are separate from [events](../guide/events.md). A service sends a job with `*gusset.Jobs`. *You approved this.*
-- One method does all schedules: `h.Schedule("0 3 * * *", s.clean)` or `h.Schedule("@every 10m", s.clean)`.
+- `h.Every(10*time.Minute, s.refresh)` is for an interval, and `h.Schedule("0 3 * * *", s.clean)` is for set times. An interval usually means "now, and then again", so only `Every` runs at the start.
 - After a stop of the application, a schedule runs one time for all runs that it missed.
 - A handler has 10 attempts in about 4 hours. Each attempt has a limit of 1 minute.
 - Work that gave up stays in the storage until a person or your code starts or deletes it.

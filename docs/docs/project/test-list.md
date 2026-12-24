@@ -122,6 +122,7 @@ Tested, on SQLite and on Postgres 18:
 - Give up: the event, the list, `Retry`, `Forget`, and `GiveUp` without a second attempt.
 - The time limit and its message.
 - Schedules: a run each second, a pause, a change, no run at the first start, and one run for three missed days.
+- `Every`: a run at each start and after each interval, also in memory, no second run while one waits, and an interval that is not correct. On Postgres, with three processes that start together and one that starts later.
 - A stop gives the attempt back, also when it was the last one.
 - The first five [startup errors](../reference/background-work.md#startup-errors), and `WritesOnce` with jobs in memory.
 - In memory: the order, `Unique`, `GaveUp`, delays, schedules, no job after a rollback, and the error in a command.
