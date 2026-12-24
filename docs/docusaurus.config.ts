@@ -1,8 +1,18 @@
 import type * as Preset from "@docusaurus/preset-classic";
 import type { Config } from "@docusaurus/types";
-import { themes } from "prism-react-renderer";
+import type { PrismTheme } from "prism-react-renderer";
 
 const repository = "https://github.com/bwees/gusset";
+
+const codeTheme: PrismTheme = {
+  plain: { color: "var(--ifm-color-content)", backgroundColor: "var(--ifm-code-background)" },
+  styles: [
+    { types: ["comment", "punctuation", "operator"], style: { color: "var(--code-quiet)" } },
+    { types: ["keyword", "builtin", "boolean", "number", "constant"], style: { color: "var(--ifm-color-primary)" } },
+    { types: ["string", "char", "attr-value"], style: { color: "var(--code-string)" } },
+    { types: ["function", "property", "attr-name", "tag"], style: { color: "var(--code-function)" } },
+  ],
+};
 
 const config: Config = {
   title: "gusset",
@@ -27,7 +37,8 @@ const config: Config = {
   themeConfig: {
     colorMode: { respectPrefersColorScheme: true },
     navbar: { title: "gusset", logo: { src: "img/logo.svg" }, items: [{ href: repository, label: "GitHub", position: "right" }] },
-    prism: { theme: themes.github, darkTheme: themes.dracula, additionalLanguages: ["go", "bash", "sql", "json"] },
+    mermaid: { theme: { light: "base", dark: "base" } },
+    prism: { theme: codeTheme, additionalLanguages: ["go", "bash", "sql", "json"] },
   } satisfies Preset.ThemeConfig,
 };
 

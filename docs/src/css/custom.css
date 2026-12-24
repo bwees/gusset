@@ -1,1 +1,47 @@
-:root { --ifm-code-font-size: 90%; }
+:root {
+  --ifm-code-font-size: 90%;
+
+  --ifm-color-primary: #0b7694;
+  --ifm-color-primary-dark: #0a6a85;
+  --ifm-color-primary-darker: #09647e;
+  --ifm-color-primary-darkest: #085368;
+  --ifm-color-primary-light: #0d88aa;
+  --ifm-color-primary-lighter: #0fa0c6;
+  --ifm-color-primary-lightest: #45c1e2;
+
+  --ifm-color-info-contrast-background: #eaf5f9;
+  --ifm-color-info-contrast-foreground: var(--ifm-color-content);
+  --ifm-color-info-dark: var(--ifm-color-primary-lighter);
+  --ifm-color-warning-contrast-background: #faf5ea;
+  --ifm-color-warning-contrast-foreground: var(--ifm-color-content);
+  --ifm-color-warning-dark: #c9952f;
+
+  --code-string: #2a755b;
+  --code-function: #3b5f9e;
+  --code-quiet: var(--ifm-color-gray-700);
+
+  --mermaid-primaryColor: var(--ifm-code-background);
+  --mermaid-primaryBorderColor: var(--ifm-color-gray-600);
+  --mermaid-primaryTextColor: var(--ifm-color-content);
+  --mermaid-nodeTextColor: var(--ifm-color-content);
+  --mermaid-lineColor: var(--ifm-color-gray-600);
+}
+
+html[data-theme="dark"] {
+  --ifm-code-background: var(--ifm-background-surface-color);
+
+  --ifm-color-primary: #45c1e2;
+  --ifm-color-primary-dark: #2ab8de;
+  --ifm-color-primary-darker: #21afd5;
+  --ifm-color-primary-darkest: #1b90af;
+  --ifm-color-primary-light: #60cae6;
+  --ifm-color-primary-lighter: #6ecfe9;
+  --ifm-color-primary-lightest: #97dcef;
+
+  --ifm-color-info-contrast-background: #1d3038;
+  --ifm-color-warning-contrast-background: #302a1e;
+
+  --code-string: #7fcfb0;
+  --code-function: #9dbaec;
+  --code-quiet: var(--ifm-color-gray-600);
+}
