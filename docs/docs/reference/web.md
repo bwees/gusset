@@ -127,6 +127,7 @@ The result of the sign-in function decides the response:
 | Time to read the headers | 10 s | No |
 | Time to read a JSON body | 30 s | No |
 | Upload | No limit, while a byte arrives each 60 s | No |
+| Part of an [upload in parts](../guide/uploads.md) | The same. A new request waits at most 20 s for the end of an old one. | No |
 | Time for the handler | 60 s, and none for streams | `Timeout` |
 
 - If the handler returns the error of its `ctx` after the time limit, the client gets the code `timeout`.
@@ -194,6 +195,9 @@ Each message about a route starts with its method and path, such as `GET /projec
 | A route with `Root` and an address of gusset | `a route with Root cannot begin with /api` |
 | An option that a [normal handler](../guide/routes.md#use-a-normal-http-handler) cannot use | `a route with an http.Handler has only Access, RateLimit, MaxBody and Timeout` |
 | An upload without a limit | `a route with an upload needs MaxBody in web.Route` |
+| An option that a [route with uploads](../guide/uploads.md) cannot use | `a route with uploads has only Access, RateLimit, MaxBody, Timeout and Root` |
+| A body in the input of a route with uploads | `services.StartFile has a json or a body tag, and the start of an upload has no body. Send the values as query or header` |
+| `r.Uploads` without its module | `r.Uploads needs uploads.Module. Add it to the modules` |
 | Only a part of a rate limit | `web.RateLimit needs Requests and Per, both above zero` |
 | A wrong origin | `the origin "app.example.com" must be a scheme and a host, such as https://app.example.com` |
 | Two routes with one operation ID | `GET /projects has the same operation ID "projectList". Set ID in web.Route` |

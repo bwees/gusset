@@ -20,6 +20,7 @@ You can move a Go web server to gusset without a change of its services and repo
 | Tags of a validation library | The [tags](../reference/web.md#input-tags) of gusset, such as `minLength` |
 | An error type with a status | [`apperr`](errors.md) |
 | A handler for files, `Range` or a stream | [`web.File` or `web.Stream`](output.md), or the old handler with [`r.Handle`](routes.md#use-a-normal-http-handler) |
+| An upload in parts | [`r.Uploads`](uploads.md) |
 | A library with its own `http.Handler`, a WebSocket | [`r.Handle`](routes.md#use-a-normal-http-handler) |
 | A goroutine with a ticker | A [schedule](schedules.md) |
 | `go func()` after a request | A [job](background-work.md) |

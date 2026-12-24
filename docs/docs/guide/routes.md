@@ -136,7 +136,7 @@ The token in such a path is a secret. gusset never writes it to the [log](observ
 
 ## Use a normal HTTP handler
 
-Some protocols do not fit an input struct and an output: a WebSocket for an agent, an upload in parts, or a library with its own `http.Handler`. Use `r.Handle` for them:
+Some protocols do not fit an input struct and an output: a WebSocket for an agent, or a library with its own `http.Handler`. Use `r.Handle` for them:
 
 ```go source="http_test.go"
 r.Handle("GET /files/{name}", http.HandlerFunc(c.file), web.Route{Access: web.SignedIn()})
@@ -154,7 +154,7 @@ func (c *TaskController) file(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
-- The first parameter is a pattern of `http.ServeMux` with the complete path. gusset does not add `/api`. A pattern without a method, such as `/api/uploads/`, gets all methods.
+- The first parameter is a pattern of `http.ServeMux` with the complete path. gusset does not add `/api`. A pattern without a method, such as `/api/agents/`, gets all methods.
 - `Access` and `RateLimit` work as for each other route. `MaxBody` and `Timeout` have no default here.
 - `web.UserOf` returns the signed-in user, and `web.WriteError` writes an error in the usual form.
 - The route is not in the OpenAPI document.

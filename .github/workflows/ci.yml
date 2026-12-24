@@ -36,12 +36,13 @@ jobs:
       - run: mise run lint
       - name: Test in memory and on SQLite
         run: mise run test:race
-      - name: Get the official Socket.IO client
-        run: npm install --prefix "$RUNNER_TEMP/client" socket.io-client@4.8.4
-      - name: Test on Postgres, and with the official Socket.IO client
+      - name: Get the official clients
+        run: npm install --prefix "$RUNNER_TEMP/client" socket.io-client@4.8.4 tus-js-client@4.3.1
+      - name: Test on Postgres, and with the official clients
         run: mise run test:race
         env:
           GUSSET_TEST_SOCKETIO_CLIENT: ${{ runner.temp }}/client
+          GUSSET_TEST_TUS_CLIENT: ${{ runner.temp }}/client
           GUSSET_TEST_POSTGRES: postgres://postgres@localhost:5432/postgres?sslmode=disable
 
   docs:

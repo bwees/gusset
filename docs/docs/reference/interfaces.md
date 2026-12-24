@@ -40,6 +40,7 @@ A wrong signature stops the startup, and so does an unknown name that starts wit
 |---|---|
 | `r.Get(path, fn, web.Route{})`, also `Post`, `Put`, `Patch`, `Delete` | `func(ctx context.Context, in In) (Out, error)` |
 | `r.Handle(pattern, handler, web.Route{})` | An [`http.Handler`](../guide/routes.md#use-a-normal-http-handler) |
+| `r.Uploads(path, start, save, cancel, web.Route{})`, with [`uploads.Module`](../guide/uploads.md) | `func(ctx context.Context, in In) (T, error)`, `func(ctx context.Context, item T, path string) error`, and `func(ctx context.Context, item T) error` or `nil` |
 | `r.WebApp(files)` | None. `files` is an `fs.FS`. |
 
 `Access` is required. [Web server](web.md#route-options) has all fields of `web.Route`.

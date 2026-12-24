@@ -15,6 +15,7 @@ import (
 	"github.com/bwees/gusset/internal/funcname"
 	"github.com/bwees/gusset/internal/input"
 	"github.com/bwees/gusset/internal/schema"
+	"github.com/bwees/gusset/internal/uploads"
 )
 
 const (
@@ -33,6 +34,8 @@ type Router struct {
 	tag        string            // of the component that registers now
 	operations map[string]string // the route of each operation ID
 	errs       []error
+	uploads    map[string]uploads.Route // by address
+	engine     uploads.Engine
 }
 
 // Route has the options of one route. Only Access is necessary.
@@ -128,16 +131,16 @@ type endpoint struct {
 	name    string
 	in, out reflect.Type
 	// call reads the input with read, and calls the method.
-	call func(ctx context.Context, read func(target any) error) (any, error)
+	call func(r *http.Request, read func(target any) error) (any, error)
 }
 
 func endpointOf[In, Out any](fn func(context.Context, In) (Out, error)) endpoint {
-	return endpoint{funcname.Of(fn), reflect.TypeFor[In](), reflect.TypeFor[Out](), func(ctx context.Context, read func(any) error) (any, error) {
+	return endpoint{funcname.Of(fn), reflect.TypeFor[In](), reflect.TypeFor[Out](), func(r *http.Request, read func(any) error) (any, error) {
 		var in In
 		if err := read(&in); err != nil {
 			return nil, err
 		}
-		return fn(ctx, in)
+		return fn(r.Context(), in)
 	}}
 }
 
@@ -153,17 +156,14 @@ func (r *Router) tryAdd(method, path string, status int, e endpoint, route Route
 			err = fmt.Errorf("%v", v)
 		}
 	}()
-	address, err := route.address(path)
-	if err := errors.Join(r.inputs.checkAccess(route.Access), route.RateLimit.check(), err); err != nil {
-		return err
-	}
-	id, errID := r.operationID(method+" "+path, e.name, route.ID)
-	shape, err := input.Inspect(e.in, id+"Request", path, r.inputs.types(), r.document)
+	address, err := r.check(path, route)
 	if err != nil {
 		return err
 	}
-	if route.Access.kind == public && shape.HasUser && !shape.UserOptional {
-		return fmt.Errorf("the route is public, so %s can be empty. Use *%s", shape.UserField, r.inputs.user)
+	id, errID := r.operationID(method+" "+path, e.name, route.ID)
+	shape, err := r.inspect(e.in, id+"Request", path, route.Access, r.document)
+	if err != nil {
+		return err
 	}
 	if shape.IsUpload() && route.MaxBody == 0 {
 		return errors.New("a route with an upload needs MaxBody in web.Route")
@@ -191,6 +191,19 @@ func (r *Router) tryAdd(method, path string, status int, e endpoint, route Route
 		pattern: address, route: route, endpoint: e, shape: shape, statuses: statuses, inputs: r.inputs, limiter: newLimiter(route.RateLimit, r.clock),
 	})
 	return nil
+}
+
+func (r *Router) check(path string, route Route) (address string, err error) {
+	address, err = route.address(path)
+	return address, errors.Join(r.inputs.checkAccess(route.Access), route.RateLimit.check(), err)
+}
+
+func (r *Router) inspect(in reflect.Type, name, path string, access Access, document *schema.Document) (*input.Shape, error) {
+	shape, err := input.Inspect(in, name, path, r.inputs.types(), document)
+	if err == nil && access.kind == public && shape.HasUser && !shape.UserOptional {
+		err = fmt.Errorf("the route is public, so %s can be empty. Use *%s", shape.UserField, r.inputs.user)
+	}
+	return shape, err
 }
 
 // documented removes what only http.ServeMux knows from a path.
@@ -305,7 +318,7 @@ func (h *routeHandler) serve(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	out, err := h.endpoint.call(r.Context(), func(target any) error { return h.shape.Read(w, r, user, h.route.MaxBody, target) })
+	out, err := h.endpoint.call(r, func(target any) error { return h.shape.Read(w, r, user, h.route.MaxBody, target) })
 	if err != nil {
 		return err
 	}

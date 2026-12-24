@@ -9,6 +9,7 @@ const sidebars: SidebarsConfig = {
     group("HTTP", [
       "guide/routes",
       "guide/input",
+      "guide/uploads",
       "guide/output",
       "guide/errors",
       "guide/sign-in",

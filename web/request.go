@@ -183,7 +183,7 @@ func (s *server) otherOrigins(next http.Handler) (http.Handler, error) {
 		DangerouslyTolerateInsecureOrigins: true, // a home network can have no HTTPS
 		Methods:                            []string{http.MethodPut, http.MethodPatch, http.MethodDelete},
 		RequestHeaders:                     []string{"*"},
-		ResponseHeaders:                    []string{requestIDHeader, retryAfterHeader, "Content-Disposition"},
+		ResponseHeaders:                    []string{requestIDHeader, retryAfterHeader, "Content-Disposition", "Location", "Upload-Length", "Upload-Offset", "Tus-Resumable"},
 		MaxAgeInSeconds:                    int(preflightAge.Seconds()),
 	})
 	if err != nil {
