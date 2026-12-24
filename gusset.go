@@ -1,5 +1,5 @@
 // Package gusset builds an application from the constructors of its components, and runs it: HTTP routes, events, jobs,
-// schedules and commands. The documentation is in the folder website/docs of this module.
+// schedules and commands. The documentation is in the folder docs/docs of this module.
 package gusset
 
 import (

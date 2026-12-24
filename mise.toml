@@ -24,5 +24,5 @@ run = ["test -z \"$(gofmt -l $(git ls-files '*.go'))\"", "go vet ./...", "golang
 
 [tasks.docs]
 description = "Start the documentation site on port 3005"
-dir = "website"
+dir = "docs"
 run = "pnpm start"

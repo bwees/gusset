@@ -30,11 +30,11 @@ Read a page before you write that kind of code:
 
     go list -m -f '{{.Dir}}' github.com/bwees/gusset
 
-- All methods that gusset calls: website/docs/reference/interfaces.md
-- Repositories, transactions, changes of tables: website/docs/guide/database.md
-- Events: website/docs/guide/events.md
-- Jobs: website/docs/guide/background-work.md
-- Schedules, long tasks: website/docs/guide/schedules.md
+- All methods that gusset calls: docs/docs/reference/interfaces.md
+- Repositories, transactions, changes of tables: docs/docs/guide/database.md
+- Events: docs/docs/guide/events.md
+- Jobs: docs/docs/guide/background-work.md
+- Schedules, long tasks: docs/docs/guide/schedules.md
 ```
 
 The rules for tests are short:

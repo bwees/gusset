@@ -23,7 +23,7 @@ func source(t *testing.T, visit func(text string)) {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() && (d.Name() == "website" || d.Name() == "example" || d.Name() == ".scratch" || d.Name() == ".git") {
+		if d.IsDir() && (d.Name() == "docs" || d.Name() == "example" || d.Name() == ".scratch" || d.Name() == ".git") {
 			return filepath.SkipDir
 		}
 		if filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {

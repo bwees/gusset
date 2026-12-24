@@ -1,3 +1,5 @@
+<img src="docs/static/img/logo.svg" alt="" width="96">
+
 # gusset
 
 A Go framework for web servers with background work. An application is a list of constructors, and gusset does the rest: routes with validation and OpenAPI, events, jobs, schedules, live events, commands, logs, metrics and a test kit.
@@ -21,16 +23,17 @@ func main() { gusset.Main(New) }
 go get github.com/bwees/gusset
 ```
 
-- [First application](website/docs/guide/getting-started.md)
-- [Move an existing application](website/docs/guide/move.md)
+- [First application](docs/docs/guide/getting-started.md)
+- [Move an existing application](docs/docs/guide/move.md)
 - [Two examples](example): `notes` is the tutorial, and `todo` has a sign-in, jobs, events, live events and commands.
-- All documentation: `pnpm --dir website install`, `mise run docs`, then http://localhost:3005
+- [All documentation](https://bwees.github.io/gusset/)
 
 ## Work on gusset
 
 ```sh
 mise run test
 mise run lint
+pnpm --dir docs install && mise run docs # http://localhost:3005/gusset/
 GUSSET_TEST_POSTGRES='postgres://postgres@localhost/postgres?sslmode=disable' mise run test
 ```
 
