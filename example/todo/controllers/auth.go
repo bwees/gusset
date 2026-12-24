@@ -28,33 +28,21 @@ func (c *AuthController) RegisterRoutes(r *web.Router) {
 	r.Post("/auth/logout", c.logout, web.Route{Access: web.SignedIn()})
 }
 
-type login struct {
-	services.Login
-	Client web.Client
-}
-
 // LoginResponse has the token for a mobile application. A browser uses the cookie.
 type LoginResponse struct {
 	Token string `json:"token"`
 }
 
-func (c *AuthController) login(ctx context.Context, in login) (web.Response[LoginResponse], error) {
-	token, err := c.auth.Login(ctx, in.Login)
+func (c *AuthController) login(ctx context.Context, in services.Login) (web.Response[LoginResponse], error) {
+	token, err := c.auth.Login(ctx, in)
 	return web.Response[LoginResponse]{
 		Body:    LoginResponse{Token: token.Reveal()},
-		Cookies: []*http.Cookie{cookie(token.Reveal(), int(services.SessionLifetime.Seconds()), in.Client.Secure)},
+		Cookies: []*http.Cookie{web.NewCookie(middleware.SessionCookie, token.Reveal(), services.SessionLifetime)},
 	}, err
 }
 
-type logout struct {
-	User   services.CurrentUser
-	Client web.Client
-}
+type logout struct{ User services.CurrentUser }
 
 func (c *AuthController) logout(ctx context.Context, in logout) (web.Response[gusset.None], error) {
-	return web.Response[gusset.None]{Cookies: []*http.Cookie{cookie("", -1, in.Client.Secure)}}, c.auth.Logout(ctx, in.User)
-}
-
-func cookie(token string, maxAge int, secure bool) *http.Cookie {
-	return &http.Cookie{Name: middleware.SessionCookie, Value: token, Path: "/", MaxAge: maxAge, HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode}
+	return web.Response[gusset.None]{Cookies: []*http.Cookie{web.NewCookie(middleware.SessionCookie, "", -1)}}, c.auth.Logout(ctx, in.User)
 }

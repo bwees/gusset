@@ -52,6 +52,21 @@ type Route struct {
 	Timeout time.Duration
 	// RateLimit protects the route from a client that sends too many requests, for example wrong passwords.
 	RateLimit RateLimit
+	// Root serves the path as it is, without /api. It is for an address that a person gets, such as /s/{token}.
+	Root bool
+}
+
+// address is the complete path of a typed route.
+func (r Route) address(path string) (string, error) {
+	if !r.Root {
+		return apiPrefix + path, nil
+	}
+	for _, own := range []string{apiPrefix, livezPath, readyzPath} {
+		if path == own || strings.HasPrefix(path, own+"/") {
+			return "", fmt.Errorf("a route with Root cannot begin with %s", own)
+		}
+	}
+	return path, nil
 }
 
 func (r *Router) Get[In, Out any](path string, fn func(context.Context, In) (Out, error), route Route) {
@@ -138,7 +153,8 @@ func (r *Router) tryAdd(method, path string, status int, e endpoint, route Route
 			err = fmt.Errorf("%v", v)
 		}
 	}()
-	if err := errors.Join(r.inputs.checkAccess(route.Access), route.RateLimit.check()); err != nil {
+	address, err := route.address(path)
+	if err := errors.Join(r.inputs.checkAccess(route.Access), route.RateLimit.check(), err); err != nil {
 		return err
 	}
 	id, errID := r.operationID(method+" "+path, e.name, route.ID)
@@ -165,14 +181,14 @@ func (r *Router) tryAdd(method, path string, status int, e endpoint, route Route
 		return errID
 	}
 	o := schema.Operation{
-		Method: method, Path: documented.Replace(apiPrefix + path), ID: id, Tag: r.tag, Summary: route.Summary, Deprecated: route.Deprecated,
+		Method: method, Path: documented.Replace(address), ID: id, Tag: r.tag, Summary: route.Summary, Deprecated: route.Deprecated,
 		Output: body.json, Download: body.content, Statuses: statuses, Problem: reflect.TypeFor[Problem](),
 		Security: r.inputs.securityOf(route.Access, shape.Resolved), Permission: route.Access.permission,
 	}
 	shape.Describe(&o)
 	r.document.Add(o)
-	r.mux.Handle(method+" "+apiPrefix+path, &routeHandler{
-		pattern: apiPrefix + path, route: route, endpoint: e, shape: shape, statuses: statuses, inputs: r.inputs, limiter: newLimiter(route.RateLimit, r.clock),
+	r.mux.Handle(method+" "+address, &routeHandler{
+		pattern: address, route: route, endpoint: e, shape: shape, statuses: statuses, inputs: r.inputs, limiter: newLimiter(route.RateLimit, r.clock),
 	})
 	return nil
 }
@@ -229,6 +245,7 @@ type routeHandler struct {
 
 func (h *routeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	setRoute(r, h.pattern)
+	protect(w.Header())
 	if err := h.serve(w, r); err != nil {
 		fail(w, r, err)
 	}

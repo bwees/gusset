@@ -40,7 +40,7 @@ You can move a Go web server to gusset without a change of its services and repo
 
 - **Required fields:** a JSON field is required, unless it has `omitzero` or a `default`. An unknown field is an error. If your client sends more fields than the server knows, change the client first.
 - **Wrong input is 422**, not 400.
-- **The path of a typed route** always starts with `/api`. A path with `r.Handle` is complete.
+- **The path of a typed route** starts with `/api`, unless the route has [`Root`](routes.md#use-a-short-address). A path with `r.Handle` is complete.
 - **A slash at the end** is a part of the path. `/api/users/` is not `/api/users`.
 - **One body limit for JSON:** 10 MB. An upload must set its own `MaxBody`.
 - **`time.Now` continues to work**, but a test cannot move it. Change it to [`gusset.Clock`](testing-background-work.md#move-the-time) where a test needs it.

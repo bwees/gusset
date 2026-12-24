@@ -30,7 +30,18 @@ func (c *TaskController) attachment(ctx context.Context, in services.TaskByID) (
 
 `Download: true` makes the browser save the file, and not show it. A client can ask for a part of the file with the header `Range`, for example to continue a download.
 
-If you do not know the length, use `web.Stream`. Examples are an archive or an export:
+If your database knows more about the file, set these fields:
+
+- **`Type`** is the content type. Without it, the type comes from the `Name` and from the list of types of the operating system. A small container has no such list, so an unknown type becomes `application/octet-stream`.
+- **`Modified`** also gives the file an `ETag`. A browser then asks only if the file changed, and never continues a download with a different version.
+
+A user can upload an HTML file with a script. The script cannot run, because each route with an output has a [content policy](../reference/web.md#response-headers) that permits nothing. A [normal HTTP handler](routes.md#use-a-normal-http-handler) outside `/api` does not have this policy.
+
+For a link that a person gets, use a [short address](routes.md#use-a-short-address).
+
+### Write the content in a function
+
+Use `web.Stream` for content that is not a file, such as an archive or an export:
 
 ```go source="http_test.go"
 func (c *TaskController) export(ctx context.Context, in gusset.None) (web.Stream, error) {
@@ -41,21 +52,25 @@ func (c *TaskController) export(ctx context.Context, in gusset.None) (web.Stream
 }
 ```
 
-If the function `Write` returns an error, gusset ends the connection. The client then knows that the content is not complete.
+If you know the exact number of bytes, set `Size`. The browser then shows the progress.
+
+If the function `Write` returns an error, or writes a different number of bytes than `Size`, gusset ends the connection. The client then knows that the content is not complete.
 
 ## Set a cookie or a header
 
 `web.Response` adds headers, cookies or a status to a body:
 
 ```go title="controllers/auth.go"
-func (c *AuthController) login(ctx context.Context, in login) (web.Response[LoginResponse], error) {
-	token, err := c.auth.Login(ctx, in.Login)
+func (c *AuthController) login(ctx context.Context, in services.Login) (web.Response[LoginResponse], error) {
+	token, err := c.auth.Login(ctx, in)
 	return web.Response[LoginResponse]{
 		Body:    LoginResponse{Token: token.Reveal()},
-		Cookies: []*http.Cookie{cookie(token.Reveal(), int(services.SessionLifetime.Seconds()), in.Client.Secure)},
+		Cookies: []*http.Cookie{web.NewCookie(middleware.SessionCookie, token.Reveal(), services.SessionLifetime)},
 	}, err
 }
 ```
+
+`web.NewCookie` makes a cookie that only the server reads, with `HttpOnly`, `SameSite=Lax` and `Path=/`. If the client uses HTTPS, gusset adds `Secure` to each cookie of a `web.Response`. To remove a cookie, use a lifetime below zero: `web.NewCookie(middleware.SessionCookie, "", -1)`.
 
 A header here also replaces a [header that gusset sets](../reference/web.md#response-headers).
 

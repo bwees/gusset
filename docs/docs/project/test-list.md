@@ -67,7 +67,10 @@ Tested:
 - `HEAD` for a stream, the status of a `web.File`, and `gzip;q=0`.
 - The access rule in the OpenAPI document.
 - A normal `http.Handler`: the access rule, the rate limit, the body limit, a WebSocket and a flush.
-- An error in the middle of a `web.Stream`.
+- An error in the middle of a `web.Stream`, and a `Size` that is too small or too large.
+- A route with `Root`: the content policy, the `ETag`, a continued download of a changed file, the errors and the document.
+- A cookie over HTTP and over HTTPS, and a removed cookie.
+- By hand, in Chromium 158: a script in an uploaded HTML file does not run, and the browser shows a PDF with the same policy.
 - An input without a type name.
 - Most startup errors. A test also finds the text of each documented message in the source.
 - The status and the code of each row of [Error codes](../reference/errors.md), and that no code is missing on the page.

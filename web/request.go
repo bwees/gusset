@@ -77,8 +77,7 @@ func (s *server) secure(next http.Handler) http.Handler {
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("Cross-Origin-Resource-Policy", "same-origin")
 		if strings.HasPrefix(r.URL.Path, apiPrefix+"/") {
-			h.Set("Content-Security-Policy", apiPolicy)
-			h.Set("Cache-Control", "no-store")
+			protect(h)
 		}
 		defer func() {
 			if v := recover(); v == any(http.ErrAbortHandler) {
@@ -89,6 +88,12 @@ func (s *server) secure(next http.Handler) http.Handler {
 		}()
 		next.ServeHTTP(w, r)
 	})
+}
+
+// protect stops the scripts in a file of a user, and keeps an answer out of the caches.
+func protect(h http.Header) {
+	h.Set("Content-Security-Policy", apiPolicy)
+	h.Set("Cache-Control", "no-store")
 }
 
 // behindProxy puts the address of the client into RemoteAddr, the scheme into URL.Scheme and the public host into Host.
@@ -158,17 +163,17 @@ var errCrossOrigin = apperr.New(apperr.KindForbidden, "cross_origin", "a page of
 
 // otherOrigins refuses each change from a page of a different site, except the sites in Origins. Those also get CORS.
 func (s *server) otherOrigins(next http.Handler) (http.Handler, error) {
-	protect := http.NewCrossOriginProtection()
+	protection := http.NewCrossOriginProtection()
 	origins := make([]string, len(s.config.Origins))
 	for i, origin := range s.config.Origins {
 		origins[i] = asBrowser(origin)
-		if err := protect.AddTrustedOrigin(origins[i]); err != nil || strings.Contains(origin, "*") {
+		if err := protection.AddTrustedOrigin(origins[i]); err != nil || strings.Contains(origin, "*") {
 			return nil, fmt.Errorf("the origin %q must be a scheme and a host, such as https://app.example.com", origin)
 		}
 	}
 	s.live.origins = origins
-	protect.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fail(w, r, errCrossOrigin) }))
-	protected := protect.Handler(next)
+	protection.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fail(w, r, errCrossOrigin) }))
+	protected := protection.Handler(next)
 	if len(origins) == 0 {
 		return protected, nil
 	}
