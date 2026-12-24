@@ -23,6 +23,7 @@ import (
 	"github.com/bwees/gusset/internal/metrics"
 	"github.com/bwees/gusset/internal/process"
 	"github.com/bwees/gusset/internal/schema"
+	"github.com/bwees/gusset/internal/uploads"
 )
 
 const (
@@ -84,7 +85,7 @@ func newServer(c Config, clk *clock.Clock, info process.Info, bus *events.Bus, m
 	s := &server{
 		config: c, info: info, metrics: m, document: document,
 		inputs: inputs, middleware: &Middleware{}, live: newLive(inputs, bus),
-		router: &Router{document: document, inputs: inputs, clock: clk, mux: http.NewServeMux(), operations: map[string]string{}},
+		router: &Router{document: document, inputs: inputs, clock: clk, mux: http.NewServeMux(), operations: map[string]string{}, uploads: map[string]uploads.Route{}},
 	}
 	m.WatchLive(s.live.connections)
 	return s
@@ -101,12 +102,13 @@ func (s *server) Methods() []app.Method {
 		}),
 		app.Calls(func(c interface{ RegisterLive(l *Live) }) { c.RegisterLive(s.live) }),
 		app.Finds(func(b gusset.Broadcaster) { s.live.between = b }),
+		app.Finds(func(e uploads.Engine) { s.router.engine = e }),
 	}
 }
 
 func (s *server) Check() error {
 	protected, err := s.otherOrigins(s.middleware.wrap(http.HandlerFunc(s.serve)))
-	if err := errors.Join(append(append(s.inputs.errs, s.router.errs...), err, s.live.check(s.config.Live, s.info.Only))...); err != nil {
+	if err := errors.Join(append(append(s.inputs.errs, s.router.errs...), err, s.router.bindUploads(), s.live.check(s.config.Live, s.info.Only))...); err != nil {
 		return err
 	}
 	s.document.AddLive(s.live.events)

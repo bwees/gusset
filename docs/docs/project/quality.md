@@ -19,7 +19,7 @@ description: The tests, the load targets and the failures that gusset must survi
 | Two processes | Real processes on one Postgres, and a second process on one SQLite file | Each pull request |
 | Failures | The list below | Each night |
 | Load | The numbers below | Each pull request that changes Go code |
-| Clients | The official Socket.IO client, and the generated TypeScript types | Each pull request |
+| Clients | The official Socket.IO client, `tus-js-client`, and the generated TypeScript types | Each pull request |
 | Agent test | An AI agent writes correct code with gusset | Before a release. See [Agent test](agent-test.md). |
 
 ### A test that must not compile

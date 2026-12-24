@@ -61,7 +61,7 @@ With each later request, the client sends the token. The [hook](sign-in.md) find
 
 `secret.CheckPassword` compares a password with a hash. For an empty hash, it needs the same time and returns `false`. An attacker thus cannot find out who has an account. A damaged hash never matches, and writes an `error` line.
 
-It also knows the hashes of bcrypt, so the users of an older application keep their passwords. After a correct password, replace an old hash:
+It also knows the hashes of bcrypt, so the users of an older application keep their passwords. Such a hash needs a different time, so an attacker can find out who has one. Thus replace an old hash after a correct password:
 
 ```go
 if secret.IsOldPassword(user.PasswordHash) {

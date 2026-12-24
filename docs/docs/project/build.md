@@ -1,6 +1,6 @@
 ---
 title: Build plan
-description: The milestones of the first version, and the package design of milestone 1.
+description: The milestones of the first versions, and the package design.
 ---
 
 # Build plan
@@ -14,6 +14,7 @@ This page is for a person who builds gusset. It has the state of the first versi
 | 3 | Jobs in the database, and many processes | Done |
 | 4 | Logs, metrics and health | Done. The automatic load tests are not. |
 | 5 | Version `0.1.0` | The [template](template.md) and the [agent test](agent-test.md) for this version are not done |
+| 6 | Version `0.2.0`: downloads at a short address, cookies, [uploads in parts](../guide/uploads.md), passwords, [sessions](../guide/sessions.md), `h.Every`, and checks in the configuration | Done |
 
 A trial with an existing application also ran. It showed that real applications need [a normal `http.Handler` as a route](../guide/routes.md#use-a-normal-http-handler).
 
@@ -25,7 +26,7 @@ An application sees few packages. Behind them, each difficult problem has one in
 your application
    │ uses
    ▼
-gusset      web      river      broadcast      session      secret      gussettest      apperr      patch
+gusset      web      river      broadcast      uploads      session      secret      gussettest      apperr      patch
    │         │         │            │              │
    ▼         ▼         ▼            ▼              ▼
 app   config   command   jobs   events   tx   input   schema   socketio   metrics   logs
@@ -48,6 +49,7 @@ An arrow goes only down. No internal package imports a public one, except `apper
 | `socketio` | The protocol of Socket.IO, the rooms and the slow clients |
 | `pgbroadcast` | `LISTEN` and `NOTIFY`, with large messages and a lost connection |
 | `metrics`, `logs` | Prometheus, and the form of a log line |
+| `uploads` | The connection between `r.Uploads` in `web` and the module `gusset/uploads`. An application without the module thus does not contain `tusd`. |
 | `limit` | How many actions each key has in a time, for `web.RateLimit` and `secret.Attempts` |
 
 The packages `clock`, `requestid`, `process`, `funcname`, `safe`, `tap`, `pgdirect` and `testlog` are very small.

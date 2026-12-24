@@ -29,8 +29,16 @@ func CheckTags(f reflect.StructField, v reflect.Value) []string {
 	if d, ok := plain.(time.Duration); ok {
 		return checkDuration(f.Tag, d)
 	}
-	if v.Kind() == reflect.String {
-		plain = v.String() // the JSON of a secret is not its value
+	if single.Kind() == reflect.String { // the JSON of a secret is not its value
+		if v.Kind() == reflect.Slice {
+			texts := make([]string, v.Len())
+			for i := range texts {
+				texts[i] = v.Index(i).String()
+			}
+			plain = texts
+		} else {
+			plain = v.String()
+		}
 	}
 	var decoded any // as a JSON body has it
 	raw, err := json.Marshal(plain)

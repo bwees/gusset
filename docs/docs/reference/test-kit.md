@@ -46,7 +46,7 @@ The web server listens on a free port of `127.0.0.1`, also when your configurati
 | `Get`, `Post`, `Put`, `Patch`, `Delete` | Sends the input, and returns the output in the type that you give. An error status fails the test. |
 | `Fails(code, method, path, input)` | Expects an error with this code, and returns it as `web.Problem` |
 | `Do(method, path, input)` | Returns the complete response, for example for a file or a header |
-| `Send(request)` | Sends an `*http.Request` of your own with a complete path, for a [normal handler](../guide/routes.md#use-a-normal-http-handler) |
+| `Send(request)` | Sends an `*http.Request` of your own with a complete path, for a [normal handler](../guide/routes.md#use-a-normal-http-handler) or an [upload in parts](../guide/uploads.md#test-an-upload) |
 | `Root()` | The same client, with the same cookies, for complete paths. Use it for a route with [`Root`](../guide/routes.md#use-a-short-address): `browser.Root().Do("GET", "/s/abc/file", nil)`. |
 | `With(name, value)` | A new client that also sends this header. It has no cookies. |
 | `Live()` | Opens a connection for live events |

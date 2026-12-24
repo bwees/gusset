@@ -81,6 +81,26 @@ Not tested:
 - A browser: an upload with `fetch`, and requests with a cookie from a different site.
 - A rate limit with many clients at the same time, and its memory after many addresses.
 
+## Uploads in parts
+
+Tested:
+
+- **`tus-js-client` 4.3.1, over a real connection:** 5 MB in 5 parts, with a lost connection in the middle of a part and a new server at the same moment. An empty file, an error of `Save` and a second try, a file that `Save` refuses, one that `Start` refuses, and a cancelled upload.
+- A restart with a different `UPLOAD_DIR`, a wrong offset, too many bytes, a lost last response, and a file of 70 MB.
+- The removal of old uploads while 200 others are in use, and no ID in the log.
+- A request that hangs, over a real connection. The next one stops it at once.
+- The end after 24 hours without a new byte, with `Cancel`, and `DELETE`.
+- The access rule for each part, the ID of an upload at a different route, and no value of the application in a response.
+- The headers for a page of a different origin, a proxy that refuses `PATCH`, and the startup errors.
+- By hand: `tus-js-client` in Chromium 158, from a page of a different origin.
+
+Not tested:
+
+- A real proxy, such as Cloudflare or nginx, and a network drive.
+- Two processes that share one folder.
+- A disk that loses a write.
+- The clients for iOS and Android.
+
 ## Sign-in
 
 Tested:

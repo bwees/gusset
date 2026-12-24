@@ -78,6 +78,9 @@ type resolved struct {
 // IsUpload reports whether the handler gets the raw body.
 func (s *Shape) IsUpload() bool { return s.upload != nil }
 
+// HasBody reports whether a field comes from the body of the request.
+func (s *Shape) HasBody() bool { return s.IsUpload() || len(s.body) > 0 }
+
 var pathNames = regexp.MustCompile(`\{([^}.$]+)(\.\.\.)?\}`)
 
 // Inspect checks the input struct t of the route with this path. name is for the schemas of a struct without a name.

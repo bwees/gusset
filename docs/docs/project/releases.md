@@ -17,6 +17,7 @@ This page is for a person who builds gusset. [Go packages](packages.md) lists th
 | The rules of a session: its token, its time limits, its end | The table of the sessions |
 | The hash of a password and of a token, a limit for wrong attempts | |
 | Events, jobs, schedules, long tasks | |
+| Uploads in parts, on a local disk | Storage in S3 |
 | Live events with Socket.IO | A copy of the data for offline clients: see [Sync](sync.md) |
 | The time for `Migrate`, and a transaction in `ctx` | The connection, queries, migrations, IDs, backups: see [Database](../guide/database.md) |
 | Storage of jobs in memory, SQLite or Postgres | |
@@ -33,7 +34,7 @@ This page is for a person who builds gusset. [Go packages](packages.md) lists th
 
 ## New libraries
 
-A new [library](packages.md#libraries-that-gusset-uses) needs a reason in its pull request, and a check of its size and its authors. The binary of the todo application must stay below 40 MB (a target). The public API must have no type of Huma.
+A new [library](packages.md#libraries-that-gusset-uses) needs a reason in its pull request, and a check of its size and its authors. The binary of the todo application must stay below 40 MB (a target). The public API must have no type of Huma or `tusd`.
 
 ## CI of gusset
 

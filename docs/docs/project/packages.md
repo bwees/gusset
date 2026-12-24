@@ -14,6 +14,7 @@ Almost each application imports `github.com/bwees/gusset` and `github.com/bwees/
 | `gusset/river` | `Module`, `SQLite`, `Postgres`. An application with jobs in memory does not import it. |
 | `gusset/broadcast` | `Postgres`, for more than one process |
 | `gusset/apperr` | Errors with a stable code |
+| `gusset/uploads` | `Module`, `Config`, for a route with [uploads in parts](../guide/uploads.md) |
 | `gusset/session` | `Module`, `Config`, `Fields`, `Sessions`, `Store`, `Ended` |
 | `gusset/secret` | `HashPassword`, `CheckPassword`, `IsOldPassword`, `HashToken`, `Attempts` |
 | `gusset/patch` | `Field`, for a JSON field that a client can clear |
@@ -21,7 +22,7 @@ Almost each application imports `github.com/bwees/gusset` and `github.com/bwees/
 
 All other packages are `internal`, so that a new version can change them.
 
-- No type of River, Huma or a database driver is in the public API. gusset can thus replace such a library.
+- No type of River, Huma, `tusd` or a database driver is in the public API. gusset can thus replace such a library.
 - The Prometheus client is the exception. You use its types directly.
 
 ## Libraries that gusset uses
@@ -32,6 +33,8 @@ All other packages are `internal`, so that a new version can change them.
 | `coder/websocket` | Live events | No |
 | `jub0bs/cors` | CORS | No |
 | `golang.org/x/time` | Rate limits | No |
+| `tus/tusd` | Uploads in parts, only in `gusset/uploads` | No |
+| `golang.org/x/exp` | The type of the logger of `tusd`, only in `gusset/uploads` | No |
 | `alexedwards/argon2id`, `golang.org/x/crypto` | Hashes of passwords, only in `gusset/secret` | No |
 | `riverqueue/river` | Storage of background work, only in `gusset/river` | No |
 | `jackc/pgx` | `LISTEN` and `NOTIFY`, only in `gusset/broadcast` and `gusset/river` | No |

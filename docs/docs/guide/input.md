@@ -171,8 +171,11 @@ The handler starts before the upload is complete. gusset does not keep the file 
 
 `MaxBody` is required here. Without a limit, one user can fill the disk.
 
+If a file is too large for one request, receive it [in parts](uploads.md).
+
 ## Next
 
+- [Uploads in parts](uploads.md): receive a large file that continues after a lost connection.
 - [Output](output.md): return a file, a cookie or a long list.
 - [Middleware](middleware.md#add-an-input-type): make a type of your own available in each input.
 - [Errors](errors.md): the complete error response.

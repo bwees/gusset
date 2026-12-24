@@ -69,6 +69,8 @@ Pages: [Routes](../guide/routes.md), [Input](../guide/input.md), [Output](../gui
 - An unknown JSON field is an error (422). A wrong name in a `PATCH` thus never looks like a success.
 - `POST` answers 201, and a handler without output answers 204.
 - A file upload is the raw body of the request, not a form. gusset gives it to the handler as a stream.
+- A large file comes [in parts](../guide/uploads.md), with the protocol `tus` 1.0. It is stable since 2016, and has maintained clients. The new draft of the IETF still changes, and no maintained Go library has its last version. gusset can add it later on the same route. *You decided this.*
+- `tusd` receives the bytes. gusset keeps the locks in memory, calls `Save` before the last response, and removes old uploads.
 - A normal `http.Handler` can be a route, with the same access rule. Real applications have protocols that do not fit an input and an output.
 - A route with `Root` has no `/api` before its path, for a link that a person gets. All other parts are the same.
 - Each typed route sends a content policy that permits nothing. A user can thus upload an HTML file, and no option is necessary.

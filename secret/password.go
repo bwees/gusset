@@ -49,8 +49,9 @@ func HashPassword(password string) string {
 	return hash
 }
 
-// CheckPassword also knows the hashes of bcrypt. An empty hash is for an unknown user: the result is false, after the same
-// time. So an attacker cannot find out who has an account. A damaged hash never matches, and writes a log line.
+// CheckPassword returns false for an empty hash, which is an unknown user, after the same time. So an attacker cannot find out
+// who has an account. It also knows the hashes of bcrypt, but they need a different time. A damaged hash never matches, and
+// writes a log line.
 func CheckPassword(password, hash string) bool {
 	unknown := hash == ""
 	if unknown {

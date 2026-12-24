@@ -23,6 +23,8 @@ Before version 1, a change that breaks applications increases the second number:
 
 ## To 0.2.0
 
+The tables of gusset do not change. On Postgres, the old and the new version can run together.
+
 > **A log line has the pattern of the route, and not the path.** *No message.*
 > Before: `path=/api/projects/0192f0c1-…`
 > After: `route=/api/projects/{id}`
