@@ -110,8 +110,9 @@ func TestCommandsOfTheBinary(t *testing.T) {
 		"a job from a command":  {[]string{host}, []string{"work"}, 1, "", "error: a command has its own process, and jobs in memory do not leave it. Add river.Module to send work to gusset_test.work\n"},
 		"a wrong configuration": {[]string{"STOP_DELAY=soon"}, nil, 1, "", "error: the configuration is not correct:\nSTOP_DELAY=\"soon\" is not a duration, such as 24h or 10m\nHOST is not set\n"},
 		"a wrong Only":          {[]string{host, "ONLY=jobs"}, nil, 1, "", `error: Only is "jobs". Use "web", "background", or an empty text for both\n(.*\n)*`},
-		"config":                {[]string{host, "LOG_LEVEL=warn"}, []string{"config"}, 0, `VARIABLE +VALUE +DEFAULT\nLOG_LEVEL +WARN +INFO\nLOG_FORMAT +console +console\nMETRICS_ADDRESS *\nSTOP_DELAY +0s +0s\nWEB_ADDRESS +:8080 +:8080\n(.*\n)*HOST +a.example *\nPASSWORD +\[hidden\] +\[hidden\]\n(.*\n)*`, ""},
-		"health without server": {[]string{host, "WEB_ADDRESS=127.0.0.1:1"}, []string{"health"}, 1, "", "error: .*connection refused\n"},
+		"config":                {[]string{host, "LOG_LEVEL=warn"}, []string{"config"}, 0, `VARIABLE +VALUE +DEFAULT\nLOG_LEVEL +WARN +INFO\nLOG_FORMAT +console +console\nMETRICS_ADDRESS *\nSTOP_DELAY +0s +0s\nPORT +8080 +8080\nWEB_ADDRESS *\n(.*\n)*HOST +a.example *\nPASSWORD +\[hidden\] +\[hidden\]\n(.*\n)*`, ""},
+		"health without server": {[]string{host, "PORT=2", "WEB_ADDRESS=127.0.0.1:1"}, []string{"health"}, 1, "", "error: .*127.0.0.1:1/.*connection refused\n"},
+		"health with PORT":      {[]string{host, "PORT=2"}, []string{"health"}, 1, "", "error: .*localhost:2/.*connection refused\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

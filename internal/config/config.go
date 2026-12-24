@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bwees/gusset/internal/schema"
+
 	"github.com/caarlos0/env/v11"
 )
 
@@ -203,7 +205,25 @@ func (f field) parse(text string, set bool) error {
 		return fmt.Errorf("%s=%q is not %s", f.name, text, expected(f.value.Type(), err))
 	}
 	f.value.Set(holder.Elem().Field(0))
-	return nil
+	if !set && f.tag.Get(defaultTag) == "" {
+		return nil // an optional variable
+	}
+	return f.check()
+}
+
+// check uses the tags of the input of a route, such as minimum. The message does not have the value, because it can be a
+// secret.
+func (f field) check() (err error) {
+	defer func() {
+		if v := recover(); v != nil {
+			err = fmt.Errorf("%s: %v", f.path, v)
+		}
+	}()
+	var errs []error
+	for _, message := range schema.CheckTags(reflect.StructField{Name: f.name, Type: f.value.Type(), Tag: f.tag}, f.value) {
+		errs = append(errs, fmt.Errorf("%s %s", f.name, message))
+	}
+	return errors.Join(errs...)
 }
 
 func expected(t reflect.Type, err error) string {

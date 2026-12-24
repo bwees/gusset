@@ -94,7 +94,7 @@ The options at the end of a call are optional. [Background work](background-work
 | The input of a command | The tag [`arg` or `flag`](variables-and-commands.md#input-of-a-command) on each field | Required to get the value |
 | The configuration | The tag [`env`](variables-and-commands.md#tags-of-the-configuration) on each field | Required to get the value |
 | The configuration, or a struct in it | `Validate() error` | For a rule about more than one field |
-| A string type with fixed values, such as `Role` | `Values() []Role` | gusset then refuses each other value |
+| A string type with fixed values, such as `Role` | `Values() []Role` | gusset then refuses each other value, in an input and in the configuration |
 | A type in a path, a query or a header | `UnmarshalText(text []byte) error` | If it is not text, a number or a bool |
 | A job | `OrderKey() string` | If the jobs of one thing must run [in order](../guide/background-work.md#keep-jobs-in-order) |
 

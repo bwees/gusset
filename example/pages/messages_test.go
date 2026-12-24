@@ -59,7 +59,7 @@ func TestTheMessagesOfThePages(t *testing.T) {
 	var formats []*regexp.Regexp
 	source(t, func(text string) {
 		if len(verb.ReplaceAllString(text, "")) > 8 { // a shorter one fits everywhere
-			formats = append(formats, regexp.MustCompile(`(^|: )`+strings.Join(escape(verb.Split(text, -1)), `.*`)+`$`))
+			formats = append(formats, regexp.MustCompile(`(^|: |^[A-Z_]+ )`+strings.Join(escape(verb.Split(text, -1)), `.*`)+`$`))
 		}
 	})
 	messages := 0

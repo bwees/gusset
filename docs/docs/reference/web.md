@@ -49,7 +49,7 @@ Each field of an input has one source.
 - A struct without a tag adds its fields to the input.
 - A name can occur only one time in an input, also with different sources. An error can thus name the field without its source.
 
-These tags check a value:
+These tags check a value, also in the [configuration](../guide/configuration.md#check-the-values):
 
 | Tag | For |
 |---|---|
@@ -152,7 +152,7 @@ If the client accepts gzip, gusset compresses JSON of 1 KB or more.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `WEB_ADDRESS` | `:8080` | Where the server listens |
+| `WEB_ADDRESS` | The variable [`PORT`](variables-and-commands.md#variables), and then `:8080` | Where the server listens |
 | `WEB_TRUSTED_PROXIES` | None | [Your proxies](../operate/proxy.md), such as `172.18.0.0/16` |
 | `WEB_ORIGINS` | None | [Other origins](../guide/web-application.md#use-a-different-origin) that can use the API, such as `https://app.example.com`. Capital letters and a default port have no effect. |
 
