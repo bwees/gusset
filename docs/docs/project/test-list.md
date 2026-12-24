@@ -91,6 +91,8 @@ Tested:
 - A guest who cannot write, and a new password that ends sessions and live connections.
 - A user who changes the password. The sessions end, and the new password works.
 - The startup errors, except `web.Needs` without `Can`.
+- Passwords: a hash of bcrypt, a weak hash, five damaged hashes and their log lines, and the time for an unknown user.
+- Wrong attempts: 100 at the same moment, the time until the next one, a correct attempt, and 20 addresses that try one account.
 
 ## Database
 

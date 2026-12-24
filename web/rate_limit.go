@@ -2,15 +2,12 @@ package web
 
 import (
 	"errors"
-	"maps"
 	"net/netip"
-	"sync"
 	"time"
 
 	"github.com/bwees/gusset/apperr"
 	"github.com/bwees/gusset/internal/clock"
-
-	"golang.org/x/time/rate"
+	"github.com/bwees/gusset/internal/limit"
 )
 
 // ipv6Client is the network that one customer of an internet provider gets.
@@ -29,42 +26,24 @@ func (l RateLimit) check() error {
 	return nil
 }
 
-type limiter struct {
-	limit RateLimit
-	clock *clock.Clock
+// limiter has no clients for a route without a limit.
+type limiter struct{ clients *limit.Limiter[netip.Prefix] }
 
-	mu      sync.Mutex
-	clients map[netip.Prefix]*rate.Limiter
-	cleaned time.Time
+func newLimiter(l RateLimit, clock *clock.Clock) limiter {
+	if l == (RateLimit{}) {
+		return limiter{}
+	}
+	return limiter{limit.New[netip.Prefix](l.Requests, l.Per, clock.Now)}
 }
 
-func newLimiter(limit RateLimit, clock *clock.Clock) *limiter {
-	return &limiter{limit: limit, clock: clock, clients: map[netip.Prefix]*rate.Limiter{}, cleaned: clock.Now()}
-}
-
-func (l *limiter) admit(address string) error {
-	if l.limit == (RateLimit{}) {
+func (l limiter) admit(address string) error {
+	if l.clients == nil {
 		return nil
 	}
-	now, key := l.clock.Now(), clientNetwork(address)
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if now.Sub(l.cleaned) >= l.limit.Per {
-		maps.DeleteFunc(l.clients, func(_ netip.Prefix, c *rate.Limiter) bool { return c.TokensAt(now) >= float64(l.limit.Requests) })
-		l.cleaned = now
+	if wait := l.clients.Take(clientNetwork(address)); wait > 0 {
+		return &apperr.Error{Kind: apperr.KindTooManyRequests, Message: "this address sent too many requests", RetryAfter: wait}
 	}
-	client, known := l.clients[key]
-	if !known {
-		client = rate.NewLimiter(rate.Every(l.limit.Per/time.Duration(l.limit.Requests)), l.limit.Requests)
-		l.clients[key] = client
-	}
-	request := client.ReserveN(now, 1)
-	wait := request.DelayFrom(now)
-	if wait == 0 {
-		return nil
-	}
-	request.CancelAt(now)
-	return &apperr.Error{Kind: apperr.KindTooManyRequests, Message: "this address sent too many requests", RetryAfter: wait}
+	return nil
 }
 
 func clientNetwork(address string) netip.Prefix {

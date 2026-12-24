@@ -113,11 +113,7 @@ All people in one office can have the same address. If the limit is too small, t
 
 The count is in the memory of the process. A restart removes it, and with three web processes a client can send three times as many requests. If the server is behind a proxy, set [`WEB_TRUSTED_PROXIES`](../operate/proxy.md). If you do not, all users share one address and one limit.
 
-There is no limit for each account. Count the requests in your service, and return this error:
-
-```go
-return gusset.None{}, &apperr.Error{Kind: apperr.KindTooManyRequests, RetryAfter: time.Minute}
-```
+This limit does not know the account. For a limit of wrong passwords for each account, use [`secret.Attempts`](passwords-and-sessions.md#limit-wrong-passwords) in your service.
 
 ## Use a short address
 

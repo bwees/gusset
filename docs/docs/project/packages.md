@@ -14,6 +14,7 @@ Almost each application imports `github.com/bwees/gusset` and `github.com/bwees/
 | `gusset/river` | `Module`, `SQLite`, `Postgres`. An application with jobs in memory does not import it. |
 | `gusset/broadcast` | `Postgres`, for more than one process |
 | `gusset/apperr` | Errors with a stable code |
+| `gusset/secret` | `HashPassword`, `CheckPassword`, `IsOldPassword`, `HashToken`, `Attempts` |
 | `gusset/patch` | `Field`, for a JSON field that a client can clear |
 | `gusset/gussettest` | The test kit, and `Client`, which calls your routes |
 
@@ -30,6 +31,7 @@ All other packages are `internal`, so that a new version can change them.
 | `coder/websocket` | Live events | No |
 | `jub0bs/cors` | CORS | No |
 | `golang.org/x/time` | Rate limits | No |
+| `alexedwards/argon2id`, `golang.org/x/crypto` | Hashes of passwords, only in `gusset/secret` | No |
 | `riverqueue/river` | Storage of background work, only in `gusset/river` | No |
 | `jackc/pgx` | `LISTEN` and `NOTIFY`, only in `gusset/broadcast` and `gusset/river` | No |
 | `robfig/cron` | Times of schedules | No |
