@@ -20,6 +20,7 @@ These variables work in each application. You do not add them to your struct. `g
 | `LOG_LEVEL` | `debug`, `info`, `warn`, `error` | `info` | [Logs](../guide/observability.md#write-a-log-line) |
 | `LOG_FORMAT` | `console`, `json` | `console` | [Logs](../guide/observability.md#write-a-log-line) |
 | `METRICS_ADDRESS` | An address, such as `:9090` | Not set: no metrics | [Metrics](../guide/observability.md#collect-metrics) |
+| `PORT` | A port, where the web server listens if [`WEB_ADDRESS`](web.md#environment-variables) is not set | `8080` | |
 | `STOP_DELAY` | A duration, such as `5s` | `0s` | [Shut down](../operate/deploy.md#shut-down) |
 
 An application with `web.Config` also has the [variables of the web server](web.md#environment-variables).
@@ -32,6 +33,7 @@ An application with `web.Config` also has the [variables of the web server](web.
 | `env:"HOST,required"` | The variable must be set |
 | `envDefault:"25"` | The default value |
 | `envPrefix:"MAIL_"` | The start of all names in a nested struct |
+| `minimum:"1"`, `maxLength:"20"` and others | A check of the value, as in [the input of a route](web.md#input-tags) |
 
 - Each variable can also come from a file, with the suffix `_FILE`.
 - The types are `string`, `bool`, numbers, `time.Duration`, `url.URL`, lists with commas, and each type with `UnmarshalText`.
@@ -62,6 +64,8 @@ An application with `web.Config` also has the [variables of the web server](web.
 |---|---|
 | A variable that is `required` is not set | `MAIL_HOST is not set` |
 | A value does not have the type of the field | `STOP_DELAY="soon" is not a duration, such as 24h or 10m` |
+| A value breaks a check, or is not in `Values` | `KEEP_DAYS must be at least 1` |
+| A wrong limit for a duration | `config.Backup.Interval: the tag minimum:"soon" is not a duration` |
 | A variable and its file are both set | `MAIL_PASSWORD and MAIL_PASSWORD_FILE are both set. Remove one` |
 | A field has no `env` tag | `config.Config.Timeout has no env tag. Add one, or make the field unexported` |
 | Two fields read the same variable | `MAIL_HOST is in config.Mail.Host and config.Reports.Host. Give one of them a different prefix` |

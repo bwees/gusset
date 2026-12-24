@@ -12,7 +12,7 @@ type Config struct {
 	Mail    Mail       `envPrefix:"MAIL_"`
 	DataDir string     `env:"DATA_DIR" envDefault:"data"`
 	// KeepDays is the time after which a task that is done goes away.
-	KeepDays int `env:"KEEP_DAYS" envDefault:"30"`
+	KeepDays int `env:"KEEP_DAYS" envDefault:"30" minimum:"1"`
 }
 
 type DB struct {

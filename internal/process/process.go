@@ -17,10 +17,11 @@ type Settings struct {
 	LogFormat      logs.Format   `env:"LOG_FORMAT" envDefault:"console"`
 	MetricsAddress string        `env:"METRICS_ADDRESS"`
 	StopDelay      time.Duration `env:"STOP_DELAY" envDefault:"0s"`
+	Port           uint16        `env:"PORT" envDefault:"8080"`
 }
 
 // Names are the variables in Settings.
-var Names = []string{"LOG_LEVEL", "LOG_FORMAT", "METRICS_ADDRESS", "STOP_DELAY"}
+var Names = []string{"LOG_LEVEL", "LOG_FORMAT", "METRICS_ADDRESS", "STOP_DELAY", "PORT"}
 
 // Info is a component, so that each part can ask for it.
 type Info struct {
@@ -29,6 +30,8 @@ type Info struct {
 	Only           jobs.Work
 	MetricsAddress string
 	StopDelay      time.Duration
+	// Port is where the web server listens if the application has no address for it.
+	Port uint16
 	// WebAddress replaces the address of the web server in a test.
 	WebAddress string
 }

@@ -35,6 +35,12 @@ Before version 1, a change that breaks applications increases the second number:
 
 > **`index.html` is also the response to a request without `Accept: text/html`,** such as a health check of `/`. *No message.*
 
+> **`PORT` belongs to gusset.** *Startup error.* The web server uses `WEB_ADDRESS`, then `PORT`, and then `:8080`.
+> Before: a field with `env:"PORT"`, and code that makes the address from it
+> After: nothing
+
+> **The check tags and `Values` have an effect in the configuration.** *Startup error, only for a wrong value.*
+
 ## Know the tables of gusset
 
 gusset never changes the tables of your application. Only an application with [`river.Module`](../guide/background-work.md#keep-jobs-after-a-restart) has tables of gusset: `river_…` for jobs, and `gusset_schedule` for schedules.

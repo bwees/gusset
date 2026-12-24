@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bwees/gusset"
 	"github.com/bwees/gusset/internal/config"
 )
 
@@ -77,6 +78,40 @@ func TestAllMistakesAreInOneError(t *testing.T) {
 		"RATE=\"fast\" is not a number"
 	wantError(t, err, want)
 	wantError(t, config.Load(&settings{}, map[string]string{"MAIL_HOST": ""}), "MAIL_HOST is not set")
+}
+
+type mode string
+
+func (mode) Values() []mode { return []mode{"fast", "safe"} }
+
+type checked struct {
+	Max      int64         `env:"MAX" envDefault:"0" minimum:"0"`
+	Interval time.Duration `env:"INTERVAL" envDefault:"1h" minimum:"1s" maximum:"24h"`
+	Mode     mode          `env:"MODE" envDefault:"fast"`
+	Modes    []mode        `env:"MODES"`
+	Key      gusset.Secret `env:"KEY" minLength:"8"`
+	Tags     []string      `env:"TAGS" maxItems:"1"`
+}
+
+func TestTheTagsCheckAValue(t *testing.T) {
+	var got checked
+	correct := map[string]string{"MAX": "5", "INTERVAL": "24h", "MODE": "safe", "MODES": "fast,safe", "KEY": "12345678", "TAGS": "a"}
+	if err := config.Load(&got, correct); err != nil || !reflect.DeepEqual(got, checked{5, 24 * time.Hour, "safe", []mode{"fast", "safe"}, "12345678", []string{"a"}}) {
+		t.Errorf("%+v, %v", got, err)
+	}
+	wantError(t, config.Load(&checked{}, map[string]string{"MAX": "-1", "INTERVAL": "0s", "MODE": "slow", "MODES": "fast,slow", "KEY": "hunter2", "TAGS": "a,b"}),
+		"MAX must be at least 0\nINTERVAL must be at least 1s\nMODE must be one of fast, safe\nMODES must be one of fast, safe\n"+
+			"KEY must have at least 8 characters\nTAGS must have at most 1 item")
+	wantError(t, config.Load(&checked{}, map[string]string{"INTERVAL": "25h"}), "INTERVAL must be at most 24h")
+	wantError(t, config.Load(&checked{}, nil), "") // KEY is optional
+	type wrongDefault struct {
+		Max int `env:"MAX" envDefault:"0" minimum:"1"`
+	}
+	wantError(t, config.ForTest(&wrongDefault{}, func() {}), "MAX must be at least 1")
+	type wrongTag struct {
+		Interval time.Duration `env:"INTERVAL" envDefault:"1h" minimum:"soon"`
+	}
+	wantError(t, config.Load(&wrongTag{}, nil), `config_test.wrongTag.Interval: the tag minimum:"soon" is not a duration`)
 }
 
 func TestAValueFromAFile(t *testing.T) {

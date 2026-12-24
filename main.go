@@ -65,7 +65,7 @@ func run(configuration any, spec func(*clock.Clock, process.Info) app.Spec) erro
 	slog.SetDefault(slog.New(logs.New(os.Stderr, settings.LogFormat, settings.LogLevel)))
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	context.AfterFunc(ctx, stop) // a second signal ends the process at once
-	a, err := app.New(spec(&clock.Clock{}, process.Info{MetricsAddress: settings.MetricsAddress, StopDelay: settings.StopDelay}))
+	a, err := app.New(spec(&clock.Clock{}, process.Info{MetricsAddress: settings.MetricsAddress, StopDelay: settings.StopDelay, Port: settings.Port}))
 	if err != nil {
 		return err
 	}

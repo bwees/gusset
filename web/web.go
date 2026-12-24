@@ -39,8 +39,8 @@ const (
 
 // Config is a part of the configuration of the application, with the tag envPrefix:"WEB_".
 type Config struct {
-	// Address is where the server listens.
-	Address string `env:"ADDRESS" envDefault:":8080"`
+	// Address is where the server listens. The default is the port in the variable PORT, which is 8080 by default.
+	Address string `env:"ADDRESS"`
 	// Origins are other sites whose pages can use this API with the cookies of the user, such as https://app.example.com.
 	Origins []string `env:"ORIGINS"`
 	// TrustedProxies can set the X-Forwarded headers and X-Request-Id. The own machine always can.
@@ -78,7 +78,7 @@ type server struct {
 }
 
 func newServer(c Config, clk *clock.Clock, info process.Info, bus *events.Bus, m *metrics.Metrics) *server {
-	c.Address = cmp.Or(info.WebAddress, c.Address)
+	c.Address = cmp.Or(info.WebAddress, c.Address, fmt.Sprintf(":%d", info.Port))
 	document := schema.NewDocument(info.Name, process.Version())
 	inputs := newInputs(document)
 	s := &server{

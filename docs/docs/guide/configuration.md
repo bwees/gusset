@@ -14,7 +14,7 @@ type Config struct {
 	Mail    Mail       `envPrefix:"MAIL_"`
 	DataDir string     `env:"DATA_DIR" envDefault:"data"`
 	// KeepDays is the time after which a task that is done goes away.
-	KeepDays int `env:"KEEP_DAYS" envDefault:"30"`
+	KeepDays int `env:"KEEP_DAYS" envDefault:"30" minimum:"1"`
 }
 
 type DB struct {
@@ -66,13 +66,27 @@ gusset removes the line end of the file.
 
 ## Check the values
 
-gusset shows all errors at one time:
+The [tags that check the input of a route](../reference/web.md#input-tags) also work here. A limit for a `time.Duration` is a duration, such as `minimum:"1s"`. A string type with the method [`Values`](sign-in.md#decide-what-a-user-can-do) permits only these values:
+
+```go
+type Backup struct {
+	Interval time.Duration `env:"INTERVAL" envDefault:"24h" minimum:"1m"`
+	Keep     int           `env:"KEEP" envDefault:"7" minimum:"1"`
+	Mode     Mode          `env:"MODE" envDefault:"fast"`
+}
+```
+
+gusset shows all errors at one time. An error of a tag does not have the value, because it can be a secret:
 
 ```
 error: the configuration is not correct:
 MAIL_HOST is not set
 MAIL_PASSWORD and MAIL_PASSWORD_FILE are both set. Remove one
+BACKUP_INTERVAL must be at least 1m
+BACKUP_MODE must be one of fast, safe
 ```
+
+gusset does not check an optional variable that is not set.
 
 If a rule compares two values, add the method `Validate`. gusset calls it after it read all values, also on a nested struct:
 
@@ -89,7 +103,7 @@ func (c Config) Validate() error {
 
 The command `todo config` shows each variable, its value and its default. It hides secrets, also a password in a URL.
 
-gusset itself also reads some variables, such as `LOG_LEVEL`. You do not add them to your struct. If your struct has a field with one of these names, the application does not start.
+gusset itself also reads some variables, such as `LOG_LEVEL` and `PORT`. You do not add them to your struct. If your struct has a field with one of these names, the application does not start.
 
 ## Next
 
