@@ -10,8 +10,8 @@ import (
 	"github.com/bwees/gusset/example/todo/config"
 	"github.com/bwees/gusset/example/todo/database"
 	"github.com/bwees/gusset/example/todo/schema"
-	"github.com/bwees/gusset/example/todo/services"
 	"github.com/bwees/gusset/gussettest"
+	"github.com/bwees/gusset/session"
 
 	"github.com/skudra-go/ant"
 )
@@ -76,7 +76,7 @@ func (a *App) User(u schema.User) schema.User {
 // As is a client with a new session of the user. The requests pass through the sign-in of the application.
 func (a *App) As(user schema.User) *gussettest.Client {
 	a.T.Helper()
-	token, err := a.Get[*services.AuthService]().StartSession(a.T.Context(), user.ID)
+	token, err := a.Get[*session.Sessions[schema.Session]]().Start(a.T.Context(), &schema.Session{UserID: user.ID})
 	if err != nil {
 		a.T.Fatal(err)
 	}

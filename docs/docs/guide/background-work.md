@@ -68,7 +68,7 @@ Without [`gusset.Tx`](database.md#use-a-transaction), the two writes are separat
 By default, jobs are in memory. A stop of the process loses the jobs that wait. Add one module to keep them in your database:
 
 ```go title="app/app.go"
-Modules: []gusset.Module{todo, web.Module(c.Web), river.Module(river.SQLite)},
+Modules: []gusset.Module{todo, web.Module(c.Web), river.Module(river.SQLite), session.Module[schema.Session](c.Session)},
 ```
 
 Your code stays the same. Use memory for work that you can lose, or that the next run repeats, such as a cleanup. Use the module for work that must occur, such as a mail.

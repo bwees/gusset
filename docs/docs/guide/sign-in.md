@@ -13,17 +13,15 @@ func (m *SignIn) RegisterInputs(in *web.Inputs) {
 }
 
 func (m *SignIn) currentUser(ctx context.Context, r *http.Request) (services.CurrentUser, error) {
-	if token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
-		return m.auth.Current(ctx, token)
+	session, err := m.sessions.Find(ctx, web.Token(r, SessionCookie))
+	if err != nil {
+		return services.CurrentUser{}, err
 	}
-	if cookie, err := r.Cookie(SessionCookie); err == nil {
-		return m.auth.Current(ctx, cookie.Value)
-	}
-	return services.CurrentUser{}, apperr.Unauthorized("sign in first")
+	return services.CurrentUser{ID: session.UserID, Name: session.User.Name, Role: session.User.Role, Session: session}, nil
 }
 ```
 
-This hook is all that gusset knows about users. Users, passwords, sessions and API keys are normal code of your application, because each application needs something different. The page [Example: passwords and sessions](passwords-and-sessions.md) has a complete one that you can copy.
+The hook decides what a user is. The table of the users and the way to sign in are normal code of your application, because each application needs something different. gusset has the parts that are the same everywhere: [sessions](sessions.md), and the [hash of a password](passwords-and-sessions.md#check-a-password).
 
 ## Find the user
 
@@ -45,10 +43,10 @@ The user type is yours. It has the fields that your services need, and you selec
 
 ```go title="services/auth.go"
 type CurrentUser struct {
-	ID        schema.UserID
-	Name      string
-	Role      schema.Role
-	SessionID schema.SessionID
+	ID      schema.UserID
+	Name    string
+	Role    schema.Role
+	Session *schema.Session
 }
 ```
 
@@ -78,7 +76,7 @@ func (u CurrentUser) Can(p string) bool {
 }
 ```
 
-Here, a guest can only read. The same method can check the permissions of an API key. If you do not use `web.Needs`, you do not need `Can`. gusset has no rule for administrators, because "administrator" is a permission of your application.
+Here, a guest can only read. If you do not use `web.Needs`, you do not need `Can`. gusset has no rule for administrators, because "administrator" is a permission of your application.
 
 A permission is a string type. Add the method `Values`, and a permission with a wrong name stops the startup:
 
@@ -101,7 +99,40 @@ func (Permission) Values() []Permission {
 
 A permission does not know which project the user can see. [Check this in a service](routes.md#say-who-can-use-a-route), as `ProjectAccess` does.
 
+## Add API keys
+
+An API key belongs to a user, and acts for this user. So it goes through the same hook as a session, and all routes work with both. The start of the text tells them apart:
+
+```go source="api_key_test.go"
+func (m *SignIn) currentUser(ctx context.Context, r *http.Request) (CurrentUser, error) {
+	token := web.Token(r, "session")
+	if strings.HasPrefix(token, keyPrefix) {
+		return m.keys.Current(ctx, token)
+	}
+	return m.auth.Current(ctx, token)
+}
+```
+
+`Current` of the keys finds the row with `secret.HashToken(token)`, and returns the user of the key. The key has at most the rights of its user, and only the permissions in its own list:
+
+```go source="api_key_test.go"
+func (u CurrentUser) Can(p string) bool {
+	return u.Role.Can(p) && (u.Key == nil || slices.Contains(u.Key.Permissions, p))
+}
+```
+
+:::warning
+`web.SignedIn()` also accepts a key, because a key is a user. A stolen key could then change the password or make new keys. Give such a route a permission that no key can get, such as `web.Needs(permission.Account)`:
+
+```go source="api_key_test.go"
+r.Post("/keys", c.create, web.Route{Access: web.Needs(Account)})
+```
+
+When a user makes a key, refuse this permission in the list.
+:::
+
 ## Next
 
+- [Sessions](sessions.md): keep a user signed in.
 - [Example: passwords and sessions](passwords-and-sessions.md): copy a complete sign-in.
 - [Routes](routes.md#say-who-can-use-a-route): use the access rules.

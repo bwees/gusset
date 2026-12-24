@@ -5,11 +5,11 @@ description: The complete sign-in of the todo application, with passwords, sessi
 
 # Example: passwords and sessions
 
-gusset has a [hook for the sign-in](sign-in.md), and the package `gusset/secret` for passwords and tokens. The rest is your code. The todo application has a complete sign-in in about 350 lines, and the template has the same code. It follows the rules of [OWASP](https://cheatsheetseries.owasp.org/). Copy it, and change what is different in your application.
+gusset has a [hook for the sign-in](sign-in.md), [sessions](sessions.md), and the package `gusset/secret` for passwords. The user is your code. The todo application has a complete sign-in in about 350 lines, and the template has the same code. It follows the rules of [OWASP](https://cheatsheetseries.owasp.org/). Copy it, and change what is different in your application.
 
 ## Follow a sign-in
 
-A user has a password hash and a role. A **session** is one device that is signed in:
+A user has a password hash and a role. A [session](sessions.md) is one device that is signed in:
 
 ```go title="schema/schema.go"
 type User struct {
@@ -22,9 +22,9 @@ type User struct {
 // ...
 type Session struct {
 	Model[Session]
-	UserID    UserID
-	User      *User
-	TokenHash string `ant:"unique"`
+	UserID UserID
+	User   *User
+	session.Fields
 }
 ```
 
@@ -45,28 +45,15 @@ func (s *AuthService) Login(ctx context.Context, in Login) (gusset.Secret, error
 		return "", ErrWrongCredentials
 	}
 	s.attempts.Forget(in.Email)
-	return s.StartSession(ctx, user.ID)
+	return s.sessions.Start(ctx, &schema.Session{UserID: user.ID})
 }
 ```
 
 An error in one of these lines is a security problem, so they use the package `secret`. The next section explains it.
 
-`StartSession` makes a random token, stores its hash, and returns the token. The controller puts the token into a [cookie](output.md#set-a-cookie-or-a-header) for browsers, and into the body for other clients.
+`Start` makes a random token, stores its hash, and returns the token. The controller puts the token into a [cookie](output.md#set-a-cookie-or-a-header) for browsers, and into the body for other clients.
 
-With each later request, the client sends the token. The hook gives it to `Current`, which finds the session and its user:
-
-```go title="services/auth.go"
-func (s *AuthService) Current(ctx context.Context, token string) (CurrentUser, error) {
-	session, err := s.sessions.ByTokenHash(ctx, secret.HashToken(token), s.clock.Now().Add(-SessionLifetime))
-	if errors.Is(err, apperr.ErrNotFound) {
-		err = apperr.Unauthorized("sign in first")
-	}
-	if err != nil {
-		return CurrentUser{}, err
-	}
-	return CurrentUser{ID: session.UserID, Name: session.User.Name, Role: session.User.Role, SessionID: session.ID}, nil
-}
-```
+With each later request, the client sends the token. The [hook](sign-in.md) finds the session and its user.
 
 ## Check a password
 
@@ -109,14 +96,12 @@ An attacker can use this limit to stop the sign-in of Ann. If this is a problem,
 | `Login` | `Email`, `Password` | The route `POST /auth/login`. It returns the token. |
 | `ChangePassword` | `Current`, `New`, the user | The route `POST /auth/password` |
 | `Logout` | The user | The route `POST /auth/logout` |
-| `StartSession` | The ID of the user | Each way to sign in. It returns the token. |
-| `Current` | The token | The hook, for each request |
 | `ResetPassword` | `Email`, `Keep` | The [command](commands.md) `reset-password` |
 
 The queries are in `repositories/`:
 
 - `UserRepository` has `Get`, `ByEmail`, `Exists`, `Create` and `SetPassword`.
-- `SessionRepository` has `Create`, `ByTokenHash`, `OfUser` and `Delete`.
+- `SessionRepository` has the [five methods](sessions.md#write-the-queries) for gusset, and `OfUser`.
 
 `ByEmail` and `ByTokenHash` return `not_found` for a missing row. The hook is in `middleware/sign_in.go`. The routes and the cookie are in `controllers/auth.go`.
 
@@ -124,20 +109,12 @@ The queries are in `repositories/`:
 
 These points are easy to forget when you write your own:
 
-- **Make a token with `rand.Text()`** of the standard library. It has 130 random bits.
-- **Store only a hash of the token.** A backup then has no usable token. For a random token, `secret.HashToken` is sufficient. It is SHA-256, and thus not for a password.
+- **Use [`gusset/session`](sessions.md)** for the token. For a different token, such as an invitation or an API key, use `rand.Text()` of the standard library. It has 130 random bits.
+- **Store only a hash of each token.** A backup then has no usable token. For a random token, `secret.HashToken` is sufficient. It is SHA-256, and thus not for a password.
 - **[Check a password](#check-a-password) also for an unknown account.**
 - **[Limit wrong passwords](#limit-wrong-passwords)** for each address and for each account.
 - **Protect the cookie.** It has `HttpOnly` and `SameSite=Lax`, and `Secure` on HTTPS. [`web.NewCookie`](output.md#set-a-cookie-or-a-header) does this.
-- **End the sessions** of a user after a new password.
-
-## End the live connections of a session
-
-A [live connection](live-events.md) can be open for days. When a session ends, the service publishes `SessionEnded`. The controller for live events then closes the connections of this session:
-
-```go title="controllers/live.go"
-l.Disconnect(func(e events.SessionEnded) []web.Room { return []web.Room{web.Room(e.SessionID.String())} })
-```
+- **[End the sessions](sessions.md#end-a-session)** of a user after a new password. This also closes the live connections.
 
 The command `reset-password` ends sessions too. On SQLite, it cannot reach the server. The connections then close at the next [check of the sign-in](live-events.md#end-a-connection), after at most 5 minutes.
 
@@ -146,7 +123,7 @@ The command `reset-password` ends sessions too. On SQLite, it cannot reach the s
 OAuth, a passkey or a link in an e-mail only finds the user in a different way. Each way ends with the same line:
 
 ```go title="services/auth.go"
-return s.StartSession(ctx, user.ID)
+return s.sessions.Start(ctx, &schema.Session{UserID: user.ID})
 ```
 
 [Libraries](../reference/libraries.md) has packages for OpenID Connect and passkeys.

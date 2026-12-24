@@ -65,7 +65,7 @@ func (c *AuthController) login(ctx context.Context, in services.Login) (web.Resp
 	token, err := c.auth.Login(ctx, in)
 	return web.Response[LoginResponse]{
 		Body:    LoginResponse{Token: token.Reveal()},
-		Cookies: []*http.Cookie{web.NewCookie(middleware.SessionCookie, token.Reveal(), services.SessionLifetime)},
+		Cookies: []*http.Cookie{web.NewCookie(middleware.SessionCookie, token.Reveal(), c.sessions.Longest())},
 	}, err
 }
 ```

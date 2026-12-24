@@ -10,17 +10,14 @@ import (
 
 	"github.com/bwees/gusset"
 	"github.com/bwees/gusset/apperr"
-	"github.com/bwees/gusset/example/todo/events"
 	"github.com/bwees/gusset/example/todo/permission"
 	"github.com/bwees/gusset/example/todo/repositories"
 	"github.com/bwees/gusset/example/todo/schema"
 	"github.com/bwees/gusset/secret"
+	"github.com/bwees/gusset/session"
 )
 
 const (
-	// SessionLifetime is the time after which a user must sign in again.
-	SessionLifetime = 90 * 24 * time.Hour
-
 	loginAttempts = 20
 	attemptTime   = 10 * time.Minute
 )
@@ -32,10 +29,10 @@ var (
 
 // CurrentUser is the signed-in user. A route gets it when its input has a field of this type.
 type CurrentUser struct {
-	ID        schema.UserID
-	Name      string
-	Role      schema.Role
-	SessionID schema.SessionID
+	ID      schema.UserID
+	Name    string
+	Role    schema.Role
+	Session *schema.Session
 }
 
 // Can is the rule behind web.Needs.
@@ -52,15 +49,14 @@ func (u CurrentUser) Can(p string) bool {
 
 type AuthService struct {
 	db       *sql.DB
-	events   *gusset.Events
-	clock    *gusset.Clock
 	users    *repositories.UserRepository
-	sessions *repositories.SessionRepository
+	devices  *repositories.SessionRepository
+	sessions *session.Sessions[schema.Session]
 	attempts *secret.Attempts[string] // by e-mail address
 }
 
-func NewAuthService(db *sql.DB, events *gusset.Events, clock *gusset.Clock, users *repositories.UserRepository, sessions *repositories.SessionRepository) *AuthService {
-	return &AuthService{db: db, events: events, clock: clock, users: users, sessions: sessions, attempts: secret.NewAttempts[string](clock, loginAttempts, attemptTime)}
+func NewAuthService(db *sql.DB, clock *gusset.Clock, users *repositories.UserRepository, devices *repositories.SessionRepository, sessions *session.Sessions[schema.Session]) *AuthService {
+	return &AuthService{db: db, users: users, devices: devices, sessions: sessions, attempts: secret.NewAttempts[string](clock, loginAttempts, attemptTime)}
 }
 
 type SignUp struct {
@@ -102,25 +98,7 @@ func (s *AuthService) Login(ctx context.Context, in Login) (gusset.Secret, error
 		return "", ErrWrongCredentials
 	}
 	s.attempts.Forget(in.Email)
-	return s.StartSession(ctx, user.ID)
-}
-
-// StartSession signs the user in. Each way to sign in ends here.
-func (s *AuthService) StartSession(ctx context.Context, user schema.UserID) (gusset.Secret, error) {
-	token := rand.Text()
-	return gusset.Secret(token), s.sessions.Create(ctx, &schema.Session{UserID: user, TokenHash: secret.HashToken(token)})
-}
-
-// Current finds the user of a token. It reads the user each time, so a change of the role has an effect immediately.
-func (s *AuthService) Current(ctx context.Context, token string) (CurrentUser, error) {
-	session, err := s.sessions.ByTokenHash(ctx, secret.HashToken(token), s.clock.Now().Add(-SessionLifetime))
-	if errors.Is(err, apperr.ErrNotFound) {
-		err = apperr.Unauthorized("sign in first")
-	}
-	if err != nil {
-		return CurrentUser{}, err
-	}
-	return CurrentUser{ID: session.UserID, Name: session.User.Name, Role: session.User.Role, SessionID: session.ID}, nil
+	return s.sessions.Start(ctx, &schema.Session{UserID: user.ID})
 }
 
 type ChangePassword struct {
@@ -155,28 +133,16 @@ func (s *AuthService) setPassword(ctx context.Context, user schema.UserID, passw
 		if err := s.users.SetPassword(ctx, user, hash); err != nil || keep {
 			return err
 		}
-		ids, err := s.sessions.OfUser(ctx, user)
+		devices, err := s.devices.OfUser(ctx, user)
 		if err != nil {
 			return err
 		}
-		return s.endSessions(ctx, ids...)
+		return s.sessions.End(ctx, devices...)
 	})
 }
 
 func (s *AuthService) Logout(ctx context.Context, user CurrentUser) error {
-	return s.endSessions(ctx, user.SessionID)
-}
-
-// endSessions publishes an event for each session, so that LiveController closes its connections.
-func (s *AuthService) endSessions(ctx context.Context, ids ...schema.SessionID) error {
-	return gusset.Tx(ctx, s.db, func(ctx context.Context) error {
-		for _, id := range ids {
-			if err := s.events.Publish(ctx, events.SessionEnded{SessionID: id}); err != nil {
-				return err
-			}
-		}
-		return s.sessions.Delete(ctx, ids...)
-	})
+	return s.sessions.End(ctx, user.Session)
 }
 
 type ResetPassword struct {

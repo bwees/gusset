@@ -16,12 +16,12 @@ One controller has the list of everything that leaves:
 ```go title="controllers/live.go"
 func (c *LiveController) RegisterLive(l *web.Live) {
 	l.Connect(func(user services.CurrentUser) []web.Room {
-		return []web.Room{web.Room(user.ID.String()), web.Room(user.SessionID.String())}
+		return []web.Room{web.Room(user.ID.String()), web.Room(user.Session.ID.String())}
 	})
 	l.Send(func(e events.NotificationCreated) ([]web.Room, events.NotificationCreated) {
 		return []web.Room{web.Room(e.UserID.String())}, e
 	})
-	l.Disconnect(func(e events.SessionEnded) []web.Room { return []web.Room{web.Room(e.SessionID.String())} })
+	l.Disconnect(func(e session.Ended[schema.Session]) []web.Room { return []web.Room{web.Room(e.Session.ID.String())} })
 }
 ```
 
@@ -95,7 +95,7 @@ If the server refuses or ends a connection, the client must sometimes [connect a
 
 ### End a connection
 
-`Disconnect` ends the connections of a room at once, in all processes. The example uses it for a session that ended.
+`Disconnect` ends the connections of a room at once, in all processes. The example uses it for a [session that ended](sessions.md#end-a-session).
 
 gusset also does the sign-in of each open connection again every 5 minutes, as OWASP recommends. This check finds an expired session and a removed user. It also replaces the rooms, so a user who is no longer an administrator leaves the room for administrators. If the check fails because the database is not available, the connection stays until the next check.
 

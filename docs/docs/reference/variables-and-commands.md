@@ -23,7 +23,7 @@ These variables work in each application. You do not add them to your struct. `g
 | `PORT` | A port, where the web server listens if [`WEB_ADDRESS`](web.md#environment-variables) is not set | `8080` | |
 | `STOP_DELAY` | A duration, such as `5s` | `0s` | [Shut down](../operate/deploy.md#shut-down) |
 
-An application with `web.Config` also has the [variables of the web server](web.md#environment-variables).
+An application with `web.Config` also has the [variables of the web server](web.md#environment-variables), and one with `session.Config` has the [time limits of a session](../guide/sessions.md#know-the-time-limits).
 
 ## Tags of the configuration
 

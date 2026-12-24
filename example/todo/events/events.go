@@ -19,11 +19,6 @@ type MailAssignee struct {
 	TaskID schema.TaskID `json:"taskId"`
 }
 
-// SessionEnded closes the live connections of a device.
-type SessionEnded struct {
-	SessionID schema.SessionID `json:"sessionId"`
-}
-
 // MailDueTask is a job: remind a user of a task that is due today.
 type MailDueTask struct {
 	TaskID schema.TaskID `json:"taskId"`
