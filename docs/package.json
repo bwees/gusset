@@ -1,5 +1,5 @@
 {
-  "name": "gusset-website",
+  "name": "gusset-docs",
   "private": true,
   "scripts": {
     "start": "docusaurus start --host 0.0.0.0 --port 3005 --no-open",

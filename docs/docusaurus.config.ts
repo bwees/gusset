@@ -18,7 +18,7 @@ const config: Config = {
     [
       "classic",
       {
-        docs: { routeBasePath: "/", sidebarPath: "./sidebars.ts", editUrl: `${repository}/edit/main/website/` },
+        docs: { routeBasePath: "/", sidebarPath: "./sidebars.ts", editUrl: `${repository}/edit/main/docs/` },
         blog: false,
         theme: { customCss: "./src/css/custom.css" },
       } satisfies Preset.Options,

@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	docs     = "../../website/docs"
+	docs     = "../../docs/docs"
 	tutorial = "getting-started.md"
 	gap      = "// ..."
 )

@@ -14,7 +14,7 @@ var codeOfARow = regexp.MustCompile("(?m)^\\| `([a-z_]+)` \\| (\\d+) \\|")
 
 // TestTheErrorCodesOfThePage compares reference/errors.md with all codes that this package can write.
 func TestTheErrorCodesOfThePage(t *testing.T) {
-	page, err := os.ReadFile("../website/docs/reference/errors.md")
+	page, err := os.ReadFile("../docs/docs/reference/errors.md")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -48,19 +48,19 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: website
+        working-directory: docs
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
         with:
-          working_directory: website
+          working_directory: docs
       - run: npm install --global pnpm@11
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:
-          path: website/build
+          path: docs/build
 
   deploy-docs:
     if: github.ref == 'refs/heads/main'

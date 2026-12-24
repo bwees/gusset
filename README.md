@@ -1,4 +1,4 @@
-<img src="website/static/img/logo.svg" alt="" width="96">
+<img src="docs/static/img/logo.svg" alt="" width="96">
 
 # gusset
 
@@ -23,8 +23,8 @@ func main() { gusset.Main(New) }
 go get github.com/bwees/gusset
 ```
 
-- [First application](website/docs/guide/getting-started.md)
-- [Move an existing application](website/docs/guide/move.md)
+- [First application](docs/docs/guide/getting-started.md)
+- [Move an existing application](docs/docs/guide/move.md)
 - [Two examples](example): `notes` is the tutorial, and `todo` has a sign-in, jobs, events, live events and commands.
 - [All documentation](https://bwees.github.io/gusset/)
 
@@ -33,7 +33,7 @@ go get github.com/bwees/gusset
 ```sh
 mise run test
 mise run lint
-pnpm --dir website install && mise run docs # http://localhost:3005/gusset/
+pnpm --dir docs install && mise run docs # http://localhost:3005/gusset/
 GUSSET_TEST_POSTGRES='postgres://postgres@localhost/postgres?sslmode=disable' mise run test
 ```
 
