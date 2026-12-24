@@ -26,13 +26,14 @@ go get github.com/bwees/gusset
 - [First application](website/docs/guide/getting-started.md)
 - [Move an existing application](website/docs/guide/move.md)
 - [Two examples](example): `notes` is the tutorial, and `todo` has a sign-in, jobs, events, live events and commands.
-- All documentation: `pnpm --dir website install`, `mise run docs`, then http://localhost:3005
+- [All documentation](https://bwees.github.io/gusset/)
 
 ## Work on gusset
 
 ```sh
 mise run test
 mise run lint
+pnpm --dir website install && mise run docs # http://localhost:3005/gusset/
 GUSSET_TEST_POSTGRES='postgres://postgres@localhost/postgres?sslmode=disable' mise run test
 ```
 

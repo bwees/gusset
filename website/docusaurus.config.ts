@@ -9,7 +9,7 @@ const config: Config = {
   tagline: "A Go application framework",
   favicon: "img/logo.svg",
   url: "https://bwees.github.io",
-  baseUrl: "/",
+  baseUrl: "/gusset/",
   onBrokenLinks: "throw",
   onBrokenAnchors: "throw",
   markdown: { mermaid: true, hooks: { onBrokenMarkdownLinks: "throw" } },
