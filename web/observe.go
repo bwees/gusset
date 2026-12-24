@@ -19,6 +19,22 @@ func setRoute(r *http.Request, pattern string) {
 	}
 }
 
+// attrOf is the route for a log line, and nothing before the server knows it. The path itself can contain a secret, such as the
+// token of a link, so it is never in the log.
+func attrOf(route string) slog.Attr {
+	if route == "" {
+		return slog.Attr{}
+	}
+	return slog.String("route", route)
+}
+
+func routeAttr(r *http.Request) slog.Attr {
+	if route, ok := r.Context().Value(routeKey{}).(*string); ok {
+		return attrOf(*route)
+	}
+	return slog.Attr{}
+}
+
 // observe is the outermost handler, so that it also sees a panic and an error of a middleware.
 func (s *server) observe(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -29,7 +45,7 @@ func (s *server) observe(next http.Handler) http.Handler {
 			}
 			took := time.Since(started)
 			s.metrics.Request(r.Method, route, answer.status, took)
-			slog.DebugContext(r.Context(), "request", "method", r.Method, "path", r.URL.Path, "status", answer.status, "took", took)
+			slog.DebugContext(r.Context(), "request", "method", r.Method, attrOf(route), "status", answer.status, "took", took)
 		}()
 		next.ServeHTTP(answer, r.WithContext(context.WithValue(r.Context(), routeKey{}, &route)))
 	})

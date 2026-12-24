@@ -24,6 +24,7 @@ const (
 
 	unfinished = "('available', 'pending', 'retryable', 'running', 'scheduled')"
 	due        = "('available', 'pending')"
+	notStarted = "('retryable', 'scheduled')"
 	gaveUp     = "('cancelled', 'discarded')"
 )
 
@@ -170,9 +171,9 @@ func (e *engine) StartDue(ctx context.Context) error {
 	if err := e.runSchedules(ctx); err != nil {
 		return err
 	}
-	_, ids, err := e.jobs(ctx, "('retryable', 'scheduled')")
+	_, ids, err := e.jobs(ctx, notStarted)
 	for _, id := range ids {
-		_, failed := e.db.ExecContext(ctx, e.sql("UPDATE river_job SET state = 'available' WHERE id = $1"), id)
+		_, failed := e.db.ExecContext(ctx, e.sql("UPDATE river_job SET state = 'available' WHERE id = $1 AND state IN "+notStarted), id)
 		err = errors.Join(err, failed)
 	}
 	return errors.Join(err, e.releaseWaiting(ctx))

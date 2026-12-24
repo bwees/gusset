@@ -35,7 +35,7 @@ The web server listens on a free port of `127.0.0.1`, also when your configurati
 | Method of `App` | What it does |
 |---|---|
 | `Get[T]()` | Returns a component, such as `*repositories.TaskRepository` |
-| `Command(name, args...)` | Runs a command, and returns its output and its error |
+| `Command(name, args...)` | Runs a command, and returns its output without the last line end, and its error |
 | `URL()` | Returns the address of the running server, for a protocol that a client does not have, such as a WebSocket |
 | `Visitor()` | Returns a new client that is not signed in, with its own address |
 
@@ -89,14 +89,14 @@ A route returns an error 500. The client sees only `internal`, but the test show
 
 ```
 GET /broken answers 500 internal: something went wrong on the server
-time=2026-12-23T04:46:46.966Z level=ERROR msg="request failed" method=GET path=/api/broken error="no such table: tasks"
+time=2026-12-23T04:46:46.966Z level=ERROR msg="request failed" method=GET route=/api/broken error="no such table: tasks"
 ```
 
 `Fails` gets a different error:
 
 ```
 POST /tasks/{id} answers 422 invalid: the input is not valid
-  title: expected length >= 3
+  title: must have at least 3 characters
 want the code "conflict"
 ```
 

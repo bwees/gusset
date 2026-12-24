@@ -28,7 +28,8 @@ type Router struct {
 	inputs     *Inputs
 	clock      *clock.Clock
 	mux        *http.ServeMux
-	webApp     http.Handler
+	files      fs.FS             // of the web application
+	webApp     *webApp           // after the start of the server
 	tag        string            // of the component that registers now
 	operations map[string]string // the route of each operation ID
 	errs       []error
@@ -103,12 +104,9 @@ func (r *Router) tryHandle(pattern string, handler http.Handler, route Route) (e
 	return nil
 }
 
-// WebApp serves a single page application for each path that is not below /api. Everybody can read it.
-func (r *Router) WebApp(files fs.FS) {
-	a, err := newWebApp(files)
-	r.errs = append(r.errs, err)
-	r.webApp = a
-}
+// WebApp serves a single page application for each path that is not below /api. Everybody can read it. gusset reads the files
+// at the start of the server, so a command does not need them.
+func (r *Router) WebApp(files fs.FS) { r.files = files }
 
 // endpoint is a method of the application without its type parameters.
 type endpoint struct {
@@ -167,7 +165,7 @@ func (r *Router) tryAdd(method, path string, status int, e endpoint, route Route
 		return errID
 	}
 	o := schema.Operation{
-		Method: method, Path: apiPrefix + path, ID: id, Tag: r.tag, Summary: route.Summary, Deprecated: route.Deprecated,
+		Method: method, Path: documented.Replace(apiPrefix + path), ID: id, Tag: r.tag, Summary: route.Summary, Deprecated: route.Deprecated,
 		Output: body.json, Download: body.content, Statuses: statuses, Problem: reflect.TypeFor[Problem](),
 		Security: r.inputs.securityOf(route.Access, shape.Resolved), Permission: route.Access.permission,
 	}
@@ -178,6 +176,9 @@ func (r *Router) tryAdd(method, path string, status int, e endpoint, route Route
 	})
 	return nil
 }
+
+// documented removes what only http.ServeMux knows from a path.
+var documented = strings.NewReplacer("{$}", "", "...}", "}")
 
 func (r *Router) operationID(route, function, id string) (string, error) {
 	if id == "" {

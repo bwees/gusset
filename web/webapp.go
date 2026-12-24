@@ -17,6 +17,7 @@ import (
 const (
 	indexPage = "index.html"
 	immutable = "/immutable/" // SvelteKit puts files with a hash in their name there
+	html      = "text/html"
 )
 
 var precompressed = []struct{ encoding, suffix string }{{"br", ".br"}, {"gzip", ".gz"}}
@@ -47,6 +48,16 @@ func newWebApp(files fs.FS) (*webApp, error) {
 	return a, nil
 }
 
+// wantsPage reports whether the client can use index.html. A path such as /old.js is a file, and a page there confuses a
+// browser with an old page, so only a client that names HTML gets one.
+func wantsPage(r *http.Request) bool {
+	accept := r.Header.Values("Accept")
+	if path.Ext(r.URL.Path) != "" {
+		return accepted(accept, html) != ""
+	}
+	return len(accept) == 0 || accepted(accept, html, "text/*", "*/*") != ""
+}
+
 func (a *webApp) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		fail(w, r, errMethod)
@@ -54,8 +65,8 @@ func (a *webApp) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 	if a.tags[name] == "" {
-		if !strings.Contains(r.Header.Get("Accept"), "text/html") {
-			fail(w, r, errNoRoute.with("there is no file %s", r.URL.Path))
+		if !wantsPage(r) {
+			fail(w, r, errNoRoute.with("there is no file %s, and the request does not ask for HTML", r.URL.Path))
 			return
 		}
 		name = indexPage
@@ -70,7 +81,7 @@ func (a *webApp) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	h.Set("Vary", "Accept-Encoding, Accept")
 	for _, p := range precompressed {
-		if strings.Contains(r.Header.Get("Accept-Encoding"), p.encoding) && a.tags[name+p.suffix] != "" {
+		if accepted(r.Header.Values("Accept-Encoding"), p.encoding) != "" && a.tags[name+p.suffix] != "" {
 			sent = name + p.suffix
 			h.Set("Content-Encoding", p.encoding)
 			break

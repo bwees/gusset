@@ -61,7 +61,10 @@ Tested:
 - Trusted and untrusted proxies.
 - `WEB_ORIGINS`: a change, a preflight request and a refused request, from an origin in the list and from others. A wrong scheme and wrong values.
 - The rate limit: each address, IPv6 networks, `Retry-After`, the time after which a request is free, and a sign-in with six wrong passwords.
-- The files of the web application, the fallback, the compressed files and the cache headers.
+- The files of the web application, the fallback for each kind of `Accept`, the compressed files and the cache headers. A command without the files.
+- No path in the log: a route, a plain handler with a panic, a stream that fails, and an unknown path.
+- The public host from a trusted proxy, and one warning for a proxy that is not in the list.
+- `HEAD` for a stream, the status of a `web.File`, and `gzip;q=0`.
 - The access rule in the OpenAPI document.
 - A normal `http.Handler`: the access rule, the rate limit, the body limit, a WebSocket and a flush.
 - An error in the middle of a `web.Stream`.
@@ -115,6 +118,7 @@ Tested, on SQLite and on Postgres 18:
 - One summary for equal jobs with a delay, a schedule with a function, and a schedule that starts with `RunSchedule`.
 - Order keys: a failed job holds only its key, a waiting job uses no attempt, and the next one starts after it gave up. On Postgres, the order is the order of the commits.
 - `Unique`: an equal job waits while one runs, and a third one is dropped.
+- A due job runs one time, also when the test kit and River look for it at the same moment.
 - Give up: the event, the list, `Retry`, `Forget`, and `GiveUp` without a second attempt.
 - The time limit and its message.
 - Schedules: a run each second, a pause, a change, no run at the first start, and one run for three missed days.

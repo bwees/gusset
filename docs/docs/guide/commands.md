@@ -44,9 +44,9 @@ gusset writes a `string` result as text, and each other result as JSON. An error
 
 ## Run a command next to the server
 
-A command is a process of its own. It builds the components, but it does not call `Migrate` or `OnStart`, takes no lock, and runs no background work. So you can use it while the server runs.
+A command is a process of its own. It calls all constructors and `Register...` methods, but it does not call `Migrate` or `OnStart`, takes no lock, and runs no background work. So you can use it while the server runs.
 
-It can read and write the database. If the server writes at that moment on SQLite, the command waits for at most 5 seconds.
+It can read and write the database. If the server writes at that moment on SQLite, the command waits. With `busy_timeout(5000)` in the [settings of the database](database.md#select-a-driver), it waits for at most 5 seconds.
 
 A command can also send [jobs](background-work.md) if the application has `river.Module`. The server does the work in less than 100 ms. With jobs in memory, `Enqueue` returns an error in a command, because the server is a different process.
 

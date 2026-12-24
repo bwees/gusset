@@ -45,6 +45,22 @@ You can move a Go web server to gusset without a change of its services and repo
 - **One body limit for JSON:** 10 MB. An upload must set its own `MaxBody`.
 - **`time.Now` continues to work**, but a test cannot move it. Change it to [`gusset.Clock`](testing-background-work.md#move-the-time) where a test needs it.
 
+- **Constructors and `RegisterRoutes`** also run for each [command](commands.md), such as `todo openapi`. Work that needs the database or a file belongs in `OnStart`.
+
+## Look at what your users can see
+
+These differences do not break the build, so read the list before the first release:
+
+- **Variables:** a wrong value stops the startup.
+- **`null`** for a field is an error, except for a pointer without `omitzero` and for `patch.Field`.
+- **A slash at the end:** an open browser tab with the old page still calls the old paths.
+- **The header `Accept`:** an unknown path gives `index.html` only to [some clients](web-application.md#send-it-from-the-same-server).
+- **Behind a proxy:** [add the proxy](../operate/proxy.md) before the first start. If you do not, cookies have no `Secure`, and all users share one address.
+- **`Host`:** a proxy that changes it can stop [your own site](../operate/proxy.md#if-gusset-refuses-your-own-site).
+- **New response headers:** a page of a different site cannot show your pages in a frame, or your files. See [the list](../reference/web.md#response-headers).
+- **Commands:** an unknown command is an error. `todo help` shows the list.
+- **The OpenAPI document** is at `/api/openapi.json`. The names of its schemas are the names of your Go structs. A struct that embeds a different one has its own name, so types of a generated client can get new names.
+
 ## Next
 
 - [First application](getting-started.md): see all parts in a small program.

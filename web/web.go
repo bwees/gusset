@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -69,10 +70,11 @@ type server struct {
 	router     *Router
 	live       *Live
 
-	handler http.Handler // after Check
-	http    *http.Server
-	ready   atomic.Bool
-	address string // after Start
+	handler     http.Handler // after Check
+	warnOfProxy sync.Once
+	http        *http.Server
+	ready       atomic.Bool
+	address     string // after Start
 }
 
 func newServer(c Config, clk *clock.Clock, info process.Info, bus *events.Bus, m *metrics.Metrics) *server {
@@ -104,7 +106,6 @@ func (s *server) Methods() []app.Method {
 
 func (s *server) Check() error {
 	protected, err := s.otherOrigins(s.middleware.wrap(http.HandlerFunc(s.serve)))
-	s.live.origins = s.config.Origins
 	if err := errors.Join(append(append(s.inputs.errs, s.router.errs...), err, s.live.check(s.config.Live, s.info.Only))...); err != nil {
 		return err
 	}
@@ -138,6 +139,12 @@ func health(w http.ResponseWriter, ok bool) {
 }
 
 func (s *server) Start(ctx context.Context) error {
+	if files := s.router.files; files != nil {
+		var err error
+		if s.router.webApp, err = newWebApp(files); err != nil {
+			return err
+		}
+	}
 	if err := s.live.start(); err != nil {
 		return err
 	}

@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -173,6 +174,28 @@ func TestTimeAndBackgroundWork(t *testing.T) {
 	}
 }
 
+// River also looks for due jobs, so it can start one between the two steps of StartDue.
+func TestADueJobRunsOneTime(t *testing.T) {
+	const jobs = 50
+	mails := &fakeMailer{}
+	a := New(t, withRiver(&Calls[string]{}), options(t, mails, fakeStorage{}))
+	for i := range jobs {
+		if err := a.Get[*gusset.Jobs]().Enqueue(t.Context(), mailTask{fmt.Sprint(i)}, gusset.EnqueueOptions{Delay: time.Minute}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.now = a.now.Add(time.Minute)
+	var looks sync.WaitGroup
+	for range 4 {
+		looks.Go(a.startDue)
+	}
+	looks.Wait()
+	a.Settle()
+	if got := len(mails.All()); got != jobs {
+		t.Errorf("%d jobs ran %d times", jobs, got)
+	}
+}
+
 // failing takes the first message of a test that fails.
 type failing struct {
 	testing.TB
@@ -216,19 +239,19 @@ func TestMessages(t *testing.T) {
 		"internal error": {
 			func(t testing.TB) { start(t).Visitor().Get[string]("/broken", nil) },
 			`GET /broken answers 500 internal: something went wrong on the server
-level=ERROR msg="request failed" method=GET path=/api/broken error="no such table: tasks"`,
+level=ERROR msg="request failed" method=GET route=/api/broken error="no such table: tasks"`,
 		},
 		"wrong input": {
 			func(t testing.TB) { start(t).Visitor().Post[taskByID]("/tasks/{id}", taskByID{Title: "x"}) },
 			`POST /tasks/{id} answers 422 invalid: the input is not valid
-  title: expected length >= 3`,
+  title: must have at least 3 characters`,
 		},
 		"different code": {
 			func(t testing.TB) {
 				start(t).Visitor().Fails("conflict", "POST", "/tasks/{id}", taskByID{Title: "x"})
 			},
 			`POST /tasks/{id} answers 422 invalid: the input is not valid
-  title: expected length >= 3
+  title: must have at least 3 characters
 want the code "conflict"`,
 		},
 		"no failure": {

@@ -27,14 +27,16 @@ gusset adds the **request ID** to each line with `ctx`. The response has the sam
 
 ### Know the lines of gusset
 
-- **`error`:** a request with status 500, with the error and the stack. Also a handler that gave up.
-- **`warn`:** a handler that failed and will run again, and a refused permission.
+- **`error`:** a request with status 500, with the error. A panic also has the stack. Also a handler that gave up.
+- **`warn`:** a handler that failed and will run again, a refused permission, and a [proxy that is not in the list](../operate/proxy.md).
 - **`info`:** the start and the stop, with the version and the address.
 - **`debug`:** each request and each job.
 
 A response with a status from 400 to 499 is not an `error`, because the client made the mistake.
 
 A `gusset.Secret` shows `[hidden]`. gusset never writes a request body, a cookie or the header `Authorization`.
+
+The line of a request has the pattern of the route, such as `route=/api/projects/{id}`, and never the real path. A path can contain a secret, such as the token of a link. If no route has the path, the line has neither.
 
 ## Collect metrics
 

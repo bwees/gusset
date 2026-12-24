@@ -21,7 +21,18 @@ func (c *WebController) RegisterRoutes(r *web.Router) {
 }
 ```
 
-If a path is a file, the browser gets the file. Each other path gets `index.html`, so that the router in the browser can show the page. This occurs only if the client accepts HTML.
+gusset reads the files at the start of the server. If `index.html` is missing, the server stops. A [command](commands.md) does not need the files.
+
+If a path is a file, the client gets the file. Each other path gets `index.html`, so that the router in the browser can show the page:
+
+| Request | Header `Accept` | Response |
+|---|---|---|
+| A browser opens `/projects/7` | `text/html,…` | `index.html` |
+| `curl`, a health check or a link preview asks for `/` | `*/*`, or no header | `index.html` |
+| A program asks for `/projects/7` | `application/json` | 404 |
+| An old page asks for `/app/old.js`, which does not exist | `*/*` | 404 |
+
+A path with an extension, such as `.js`, is the path of a file. If the file does not exist, only a client that names `text/html` gets `index.html`. An old page thus never gets HTML as a script.
 
 A path below `/api` never gets HTML. An unknown path there is an error with the code `route_not_found`.
 
