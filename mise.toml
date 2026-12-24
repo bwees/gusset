@@ -1,0 +1,28 @@
+[tools]
+go = "1.27.5"
+golangci-lint = "2.14.0"
+
+[env]
+CGO_ENABLED = "0"
+
+[tasks.test]
+description = "Run all tests in memory and on SQLite. Set GUSSET_TEST_POSTGRES to also use Postgres."
+run = "go test ./..."
+
+[tasks."test:race"]
+description = "Run all tests with the race detector. It needs a C compiler."
+env = { CGO_ENABLED = "1" }
+run = [
+  # Go has no limit for its build cache, and one day of race tests can fill a disk.
+  "test \"$(du -sm \"$(go env GOCACHE)\" 2>/dev/null | cut -f1)\" -lt 5000 || go clean -cache",
+  "go test -race ./...",
+]
+
+[tasks.lint]
+description = "Check the format and the code"
+run = ["test -z \"$(gofmt -l $(git ls-files '*.go'))\"", "go vet ./...", "golangci-lint run"]
+
+[tasks.docs]
+description = "Start the documentation site on port 3005"
+dir = "website"
+run = "pnpm start"

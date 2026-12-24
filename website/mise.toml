@@ -1,0 +1,10 @@
+[tools]
+node = "22"
+
+[tasks.dev]
+description = "Start the documentation site on port 3005"
+run = "pnpm start"
+
+[tasks.build]
+description = "Build the site and check all links"
+run = "pnpm build"

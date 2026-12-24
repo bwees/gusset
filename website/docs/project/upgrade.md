@@ -1,0 +1,47 @@
+---
+title: Upgrade
+description: Change to a new version of gusset, and what you must do for it.
+---
+
+# Upgrade
+
+Most changes that break an application are compiler errors, so an upgrade is short:
+
+1. Read the entry of the version on this page. It lists each change that breaks code, with the text before and after.
+2. Update gusset and run `mise run check`.
+3. Run the tests. A change that the compiler does not see has a startup error, if this is possible.
+4. Make a backup of the database.
+5. Deploy. The startup calls [`Migrate`](../guide/database.md#create-and-change-the-tables) of gusset and of the application.
+
+An entry has this form:
+
+> **`h.Every` is now `h.Schedule`.** *Compiler error.*
+> Before: `h.Every(time.Hour, s.clean)`
+> After: `h.Schedule("@every 1h", s.clean)`
+
+Before version 1, a change that breaks applications increases the second number: `0.3.0` to `0.4.0`. Each other change increases the third number.
+
+## Know the tables of gusset
+
+gusset never changes the tables of your application. Only an application with [`river.Module`](../guide/background-work.md#keep-jobs-after-a-restart) has tables of gusset: `river_…` for jobs, and `gusset_schedule` for schedules.
+
+gusset changes them at startup, under the same lock as your own `Migrate`. The order of the two is not fixed. If your migration tool compares the whole database with your code, tell it to ignore these tables.
+
+:::warning
+After a change of these tables, a downgrade is not supported. An older binary stops with a clear message.
+:::
+
+## Run two versions at the same time
+
+On Postgres, the old and the new version of an application run together during a deployment. gusset promises that this works for two versions with the same second number. For a larger step, stop the old version first. The entry of the version says so.
+
+## Update Go
+
+gusset supports the two newest Go versions, as the Go project does. It starts with Go 1.27. Go 1.28 makes the options shorter, because it permits literals without a type. Both lines then work, and no API changes:
+
+- Go 1.27: `h.Job(s.mailAssignee, gusset.HandlerOptions{Attempts: 5})`
+- Go 1.28: `h.Job(s.mailAssignee, {Attempts: 5})`
+
+## Next
+
+- [Deploy](../operate/deploy.md): replace a running version.

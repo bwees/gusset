@@ -1,0 +1,28 @@
+{
+  "name": "gusset-website",
+  "private": true,
+  "scripts": {
+    "start": "docusaurus start --host 0.0.0.0 --port 3005 --no-open",
+    "build": "docusaurus build",
+    "check": "tsc"
+  },
+  "dependencies": {
+    "@docusaurus/core": "~3.10.0",
+    "@docusaurus/preset-classic": "~3.10.0",
+    "@docusaurus/theme-mermaid": "~3.10.0",
+    "@mdx-js/react": "^3.0.0",
+    "@mermaid-js/layout-elk": "^13.0.0",
+    "prism-react-renderer": "^2.3.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@docusaurus/module-type-aliases": "~3.10.0",
+    "@docusaurus/tsconfig": "~3.10.0",
+    "@docusaurus/types": "~3.10.0",
+    "typescript": "^6.0.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,154 @@
+package config_test
+
+import (
+	"errors"
+	"net/url"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/bwees/gusset/internal/config"
+)
+
+type level string
+
+func (l *level) UnmarshalText(text []byte) error {
+	if string(text) != "high" {
+		return errors.New("only high is possible")
+	}
+	*l = "HIGH"
+	return nil
+}
+
+type mail struct {
+	Host string `env:"HOST,required"`
+	Port int    `env:"PORT" envDefault:"25"`
+}
+
+type workers struct {
+	Min int `env:"MIN" envDefault:"1"`
+	Max int `env:"MAX" envDefault:"4"`
+}
+
+func (w workers) Validate() error {
+	if w.Min > w.Max {
+		return errors.New("MIN must not be above MAX")
+	}
+	return nil
+}
+
+type settings struct {
+	Mail    mail `envPrefix:"MAIL_"`
+	Workers workers
+	Keep    time.Duration `env:"KEEP" envDefault:"24h"`
+	Site    url.URL       `env:"SITE"`
+	Tags    []string      `env:"TAGS"`
+	Level   level         `env:"LEVEL"`
+	Debug   bool          `env:"DEBUG"`
+	Rate    float64       `env:"RATE"`
+	Title   string        `env:"-"`
+	_       int
+}
+
+func TestEachTypeOfValue(t *testing.T) {
+	var got settings
+	err := config.Load(&got, map[string]string{"MAIL_HOST": "smtp", "KEEP": "10m", "SITE": "https://a.example/x", "TAGS": "a,b", "LEVEL": "high", "DEBUG": "true", "RATE": "0.5", "MAX": "9", "MIN": "", "MAX_FILE": ""})
+	want := settings{Mail: mail{"smtp", 25}, Workers: workers{1, 9}, Keep: 10 * time.Minute, Site: url.URL{Scheme: "https", Host: "a.example", Path: "/x"}, Tags: []string{"a", "b"}, Level: "HIGH", Debug: true, Rate: .5}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, %v\nwant %+v", got, err, want)
+	}
+}
+
+func TestAllMistakesAreInOneError(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "missing")
+	err := config.Load(&settings{}, map[string]string{"MAIL_PORT": "x", "KEEP": "soon", "MIN": "1", "MIN_FILE": "x", "MAX_FILE": missing, "SITE": "%", "LEVEL": "low", "DEBUG": "maybe", "RATE": "fast"})
+	const start = "MAIL_HOST is not set\n" +
+		"MAIL_PORT=\"x\" is not a whole number that fits in int\n" +
+		"MIN and MIN_FILE are both set. Remove one\n" +
+		"MAX_FILE="
+	want := start + "\"" + missing + "\": no such file or directory\n" +
+		"KEEP=\"soon\" is not a duration, such as 24h or 10m\n" +
+		"SITE is not a URL\n" +
+		"LEVEL=\"low\" is not correct: only high is possible\n" +
+		"DEBUG=\"maybe\" is not true or false\n" +
+		"RATE=\"fast\" is not a number"
+	wantError(t, err, want)
+	wantError(t, config.Load(&settings{}, map[string]string{"MAIL_HOST": ""}), "MAIL_HOST is not set")
+}
+
+func TestAValueFromAFile(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "host")
+	if err := os.WriteFile(file, []byte("smtp \r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var got settings
+	if err := config.Load(&got, map[string]string{"MAIL_HOST_FILE": file}); err != nil || got.Mail.Host != "smtp " {
+		t.Errorf("got %q, %v", got.Mail.Host, err)
+	}
+}
+
+func TestValidate(t *testing.T) {
+	wantError(t, config.Load(&settings{}, map[string]string{"MAIL_HOST": "smtp", "MIN": "5"}), "MIN must not be above MAX")
+	wantError(t, config.ForTest(&settings{}, func() {}), "")
+	var s settings
+	wantError(t, config.ForTest(&s, func() { s.Workers.Min = 5 }), "MIN must not be above MAX")
+}
+
+func TestMistakesInTheStruct(t *testing.T) {
+	type noTag struct{ Timeout time.Duration }
+	type twice struct {
+		One   mail `envPrefix:"MAIL_"`
+		Other mail `envPrefix:"MAIL_"`
+	}
+	type taken struct {
+		Level string `env:"LOG_LEVEL"`
+	}
+	wantError(t, config.Load(&noTag{}, nil), "config_test.noTag.Timeout has no env tag. Add one, or make the field unexported")
+	wantError(t, config.Load(&twice{}, map[string]string{"MAIL_HOST": "smtp"}), "MAIL_HOST is in config_test.mail.Host and config_test.mail.Host. Give one of them a different prefix\n"+
+		"MAIL_PORT is in config_test.mail.Port and config_test.mail.Port. Give one of them a different prefix")
+	wantError(t, config.Load(&taken{}, nil, "LOG_LEVEL"), "config_test.taken.Level has the variable LOG_LEVEL, which gusset reads itself. Use a different name")
+}
+
+func TestParts(t *testing.T) {
+	type two struct {
+		Main, Backup mail
+		Workers      workers
+	}
+	parts, hints := config.Parts(two{Workers: workers{Min: 3}})
+	if !slices.Equal(parts, []any{two{Workers: workers{Min: 3}}, workers{Min: 3}}) {
+		t.Errorf("got %v", parts)
+	}
+	const want = "config_test.two has 2: Main, Backup. Ask for config_test.two"
+	if got := hints[reflect.TypeFor[mail]()]; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestDescribeHidesAPasswordInAURL(t *testing.T) {
+	type database struct {
+		Text string  `env:"TEXT" envDefault:"none"`
+		URL  url.URL `env:"URL"`
+	}
+	var c database
+	if err := config.Load(&c, map[string]string{"TEXT": "postgres://ann:secret@db/todo", "URL": "https://ann:secret@a.example"}); err != nil {
+		t.Fatal(err)
+	}
+	want := []config.Variable{{Name: "TEXT", Value: "postgres://ann:xxxxx@db/todo", Default: "none"}, {Name: "URL", Value: "https://ann:xxxxx@a.example"}}
+	if got := config.Describe(&c); !slices.Equal(got, want) {
+		t.Errorf("got %v", got)
+	}
+}
+
+func wantError(t *testing.T, err error, want string) {
+	t.Helper()
+	got := ""
+	if err != nil {
+		got = err.Error()
+	}
+	if got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}

@@ -1,0 +1,51 @@
+// Package process has what gusset.Main tells the parts about this process.
+package process
+
+import (
+	"fmt"
+	"log/slog"
+	"runtime/debug"
+	"time"
+
+	"github.com/bwees/gusset/internal/jobs"
+	"github.com/bwees/gusset/internal/logs"
+)
+
+// Settings are the variables that gusset itself reads.
+type Settings struct {
+	LogLevel       slog.Level    `env:"LOG_LEVEL" envDefault:"info"`
+	LogFormat      logs.Format   `env:"LOG_FORMAT" envDefault:"console"`
+	MetricsAddress string        `env:"METRICS_ADDRESS"`
+	StopDelay      time.Duration `env:"STOP_DELAY" envDefault:"0s"`
+}
+
+// Names are the variables in Settings.
+var Names = []string{"LOG_LEVEL", "LOG_FORMAT", "METRICS_ADDRESS", "STOP_DELAY"}
+
+// Info is a component, so that each part can ask for it.
+type Info struct {
+	// Name is the first module that is not a part of gusset.
+	Name           string
+	Only           jobs.Work
+	MetricsAddress string
+	StopDelay      time.Duration
+	// WebAddress replaces the address of the web server in a test.
+	WebAddress string
+}
+
+// Version is the version of the binary.
+func Version() string {
+	if info, ok := debug.ReadBuildInfo(); ok {
+		return info.Main.Version
+	}
+	return ""
+}
+
+// Check refuses a wrong value of App.Only.
+func (i Info) Check() error {
+	switch i.Only {
+	case "", jobs.Web, jobs.Background:
+		return nil
+	}
+	return fmt.Errorf("Only is %q. Use %q, %q, or an empty text for both", i.Only, jobs.Web, jobs.Background)
+}

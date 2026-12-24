@@ -1,0 +1,662 @@
+package web_test
+
+import (
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/tls"
+	"database/sql"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"slices"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/bwees/gusset"
+	"github.com/bwees/gusset/apperr"
+	"github.com/bwees/gusset/broadcast"
+	"github.com/bwees/gusset/internal/app"
+	"github.com/bwees/gusset/internal/clock"
+	"github.com/bwees/gusset/internal/process"
+	"github.com/bwees/gusset/patch"
+	"github.com/bwees/gusset/river"
+	"github.com/bwees/gusset/web"
+
+	_ "github.com/jackc/pgx/v5/stdlib"
+)
+
+type Role string
+
+const (
+	Viewer Role = "viewer"
+	Editor Role = "editor"
+)
+
+func (Role) Values() []Role { return []Role{Viewer, Editor} }
+
+type person struct {
+	Name string
+	Only string // the one permission, or all when empty
+}
+
+func (p person) Can(permission string) bool { return p.Only == "" || p.Only == permission }
+
+// people signs in with "Authorization: <name>[ <permission>]".
+type people struct{}
+
+func (people) RegisterInputs(in *web.Inputs) {
+	in.SignIn(func(_ context.Context, r *http.Request) (person, error) {
+		name, only, _ := strings.Cut(r.Header.Get("Authorization"), " ")
+		switch name {
+		case "":
+			return person{}, apperr.Unauthorized("sign in first")
+		case "broken":
+			return person{}, errors.New("database password is hunter2")
+		}
+		return person{Name: name, Only: only}, nil
+	}, web.Bearer)
+}
+
+type routes func(r *web.Router)
+
+func (f routes) RegisterRoutes(r *web.Router) { f(r) }
+
+func serve(t *testing.T, c web.Config, register routes) http.Handler {
+	t.Helper()
+	server, err := newServer(c, &clock.Clock{}, people{}, register)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return server
+}
+
+// newServer builds the web server of an application that has these components.
+func newServer(c web.Config, now *clock.Clock, components ...any) (http.Handler, error) {
+	spec := gusset.App{Modules: []gusset.Module{web.Module(c)}}.Spec(nothing{}, now, process.Info{})
+	spec.Values = append(spec.Values, components...)
+	a, err := app.New(spec)
+	if err != nil {
+		return nil, err
+	}
+	server, _ := app.Find[interface {
+		http.Handler
+		app.Part
+	}](a)
+	return server, nil
+}
+
+type result struct {
+	*httptest.ResponseRecorder
+	Problem web.Problem
+}
+
+func (r result) fields() string {
+	var out []string
+	for _, f := range r.Problem.Errors {
+		out = append(out, f.Field+" "+f.Message)
+	}
+	slices.Sort(out)
+	return strings.Join(out, "; ")
+}
+
+func call(h http.Handler, method, path, body string, header ...string) result {
+	r := httptest.NewRequest(method, path, strings.NewReader(body))
+	if body != "" {
+		r.Header.Set("Content-Type", "application/json")
+	}
+	for i := 0; i < len(header); i += 2 {
+		r.Header.Set(header[i], header[i+1])
+	}
+	out := result{ResponseRecorder: httptest.NewRecorder()}
+	h.ServeHTTP(out, r)
+	if out.Code >= http.StatusBadRequest {
+		_ = json.Unmarshal(out.Body.Bytes(), &out.Problem)
+	}
+	return out
+}
+
+type nothing struct{}
+
+func ok(context.Context, nothing) (struct{}, error) { return struct{}{}, nil }
+
+func TestTheRuleIsCheckedBeforeTheBody(t *testing.T) {
+	type in struct {
+		User person
+		Name string `json:"name"`
+	}
+	s := serve(t, web.Config{}, func(r *web.Router) {
+		h := func(_ context.Context, in in) (string, error) { return in.User.Name, nil }
+		r.Post("/needs", h, web.Route{Access: web.Needs(Editor), ID: "needs"})
+		r.Post("/signed-in", h, web.Route{Access: web.SignedIn(), ID: "signedIn"})
+	})
+	for _, test := range []struct {
+		path, authorization string
+		status              int
+		code                string
+	}{
+		{"/needs", "", 401, "unauthorized"},
+		{"/needs", "ann viewer", 403, "permission_missing"},
+		{"/needs", "ann editor", 400, "invalid_json"},
+		{"/needs", "ann", 400, "invalid_json"},
+		{"/needs", "broken", 500, "internal"},
+		{"/signed-in", "", 401, "unauthorized"},
+		{"/signed-in", "ann editor", 400, "invalid_json"},
+	} {
+		got := call(s, "POST", "/api"+test.path, "{", "Authorization", test.authorization)
+		if got.Code != test.status || got.Problem.Code != test.code {
+			t.Errorf("%s as %q: %d %s", test.path, test.authorization, got.Code, got.Body)
+		}
+	}
+	if got := call(s, "POST", "/api/needs", `{"name":"x"}`, "Authorization", "ann editor"); got.Body.String() != `"ann"` {
+		t.Error(got.Body)
+	}
+}
+
+func TestAPublicRouteCanHaveAUser(t *testing.T) {
+	type in struct{ User *person }
+	s := serve(t, web.Config{}, func(r *web.Router) {
+		r.Get("/", func(_ context.Context, in in) (bool, error) { return in.User != nil, nil }, web.Route{Access: web.Public(), ID: "x"})
+	})
+	for authorization, want := range map[string]string{"": "false", "ann": "true"} {
+		if got := call(s, "GET", "/api/", "", "Authorization", authorization); got.Body.String() != want {
+			t.Errorf("%q: %s", authorization, got.Body)
+		}
+	}
+}
+
+type paging struct {
+	Limit int `query:"limit" default:"100" minimum:"1" maximum:"1000"`
+}
+
+type everything struct {
+	paging
+	ID          int                 `path:"id"`
+	IDs         []int               `query:"ids"`
+	Role        Role                `query:"role"`
+	After       time.Time           `query:"after"`
+	Theme       string              `cookie:"theme"`
+	Language    string              `header:"Accept-Language" required:"true"`
+	Name        string              `json:"name" minLength:"2"`
+	Password    string              `json:"password" minLength:"8"`
+	Size        int                 `json:"size" default:"7"`
+	Nick        *string             `json:"nick,omitzero"`
+	Cover       *string             `json:"cover"`
+	Description patch.Field[string] `json:"description,omitzero"`
+	Members     []struct {
+		Role Role `json:"role"`
+	} `json:"members,omitzero"`
+}
+
+func (e everything) Validate() error {
+	if e.Name == e.Password {
+		return apperr.InvalidField("password", "must not be the name")
+	}
+	return nil
+}
+
+func TestInput(t *testing.T) {
+	var got everything
+	s := serve(t, web.Config{}, func(r *web.Router) {
+		r.Patch("/things/{id}", func(_ context.Context, in everything) (struct{}, error) { got = in; return struct{}{}, nil }, web.Route{Access: web.Public(), ID: "x"})
+	})
+	send := func(path, body string) result {
+		t.Helper()
+		return call(s, "PATCH", "/api/things/"+path, body, "Accept-Language", "de", "Cookie", "theme=dark")
+	}
+	valid := `{"name":"ann","password":"12345678","cover":null`
+
+	if res := send("5?ids=1&ids=2&role=editor&after=2026-01-02T03:04:05Z&utm=x", valid+`}`); res.Code != 204 {
+		t.Fatal(res.Body)
+	}
+	if got.ID != 5 || !slices.Equal(got.IDs, []int{1, 2}) || got.Role != Editor || got.After.Year() != 2026 || got.Theme != "dark" || got.Language != "de" || got.Limit != 100 || got.Size != 7 || got.Description.Set {
+		t.Errorf("%+v", got)
+	}
+	send("5", valid+`,"description":null}`)
+	if !got.Description.Set || got.Description.Value != nil {
+		t.Errorf("null: %+v", got.Description)
+	}
+	send("5", valid+`,"description":"x"}`)
+	if got.Description.Value == nil || *got.Description.Value != "x" {
+		t.Errorf("value: %+v", got.Description)
+	}
+
+	for _, test := range []struct{ path, body, want string }{
+		{"x?limit=0&role=boss", valid + `}`, "id has a wrong value; limit expected number >= 1; role expected value to be one of \"viewer, editor\""},
+		{"5", `{"name":"a","password":"short","nick":null,"NAME":"x"}`, "NAME is not a known field; cover is required; name expected length >= 2; nick must not be null; password expected length >= 8"},
+		{"5", valid + `,"members":[{"role":"viewer"},{"role":"boss"}]}`, `members[1].role expected value to be one of "viewer, editor"`},
+		{"5", `{"name":"12345678","password":"12345678","cover":null}`, "password must not be the name"},
+	} {
+		res := send(test.path, test.body)
+		if res.Code != 422 || res.fields() != test.want {
+			t.Errorf("%s:\ngot  %d %s\nwant %s", test.body, res.Code, res.fields(), test.want)
+		}
+		if strings.Contains(res.Body.String(), `short"`) {
+			t.Error("the answer has the password")
+		}
+	}
+}
+
+func TestUpload(t *testing.T) {
+	const limit = 1 << 20
+	type in struct {
+		User    person
+		Name    string    `query:"name"`
+		Content io.Reader `body:"image/*"`
+	}
+	started := make(chan bool, 1)
+	s := serve(t, web.Config{}, func(r *web.Router) {
+		r.Post("/assets", func(_ context.Context, in in) (string, error) {
+			first := make([]byte, 1)
+			if _, err := io.ReadFull(in.Content, first); err != nil {
+				return "", err
+			}
+			started <- true
+			n, err := io.Copy(io.Discard, in.Content)
+			return fmt.Sprint(in.Name, n+1), err
+		}, web.Route{Access: web.SignedIn(), ID: "upload", MaxBody: limit})
+	})
+	if got := call(s, "POST", "/api/assets", "x"); got.Code != 401 {
+		t.Error(got.Code)
+	}
+	if got := call(s, "POST", "/api/assets", "x", "Authorization", "ann"); got.Problem.Code != "unsupported_media_type" {
+		t.Error(got.Body)
+	}
+	if got := call(s, "POST", "/api/assets", strings.Repeat("x", limit+1), "Authorization", "ann", "Content-Type", "image/png"); got.Code != 413 || got.Problem.Code != "body_too_large" {
+		t.Error(got.Body)
+	}
+	<-started
+
+	content, writer := io.Pipe()
+	r := httptest.NewRequest("POST", "/api/assets?name=a", content)
+	r.Header.Set("Authorization", "ann")
+	r.Header.Set("Content-Type", "image/jpeg")
+	w := httptest.NewRecorder()
+	go func() {
+		_, _ = writer.Write([]byte("abc"))
+		<-started // the handler runs before the upload is complete
+		_, _ = writer.Write([]byte("def"))
+		_ = writer.Close()
+	}()
+	s.ServeHTTP(w, r)
+	if w.Body.String() != `"a6"` {
+		t.Error(w.Body)
+	}
+}
+
+func TestOutput(t *testing.T) {
+	s := serve(t, web.Config{}, func(r *web.Router) {
+		r.Post("/created", func(context.Context, nothing) ([]string, error) { return nil, nil }, web.Route{Access: web.Public(), ID: "created"})
+		r.Post("/empty", ok, web.Route{Access: web.Public(), ID: "empty"})
+		r.Post("/duplicate", func(context.Context, nothing) (web.Response[string], error) {
+			return web.Response[string]{Body: "x", Status: 200, Cookies: []*http.Cookie{{Name: "a", Value: "b"}}}, nil
+		}, web.Route{Access: web.Public(), ID: "duplicate", Also: []int{200}})
+		r.Post("/undeclared", func(context.Context, nothing) (web.Response[string], error) {
+			return web.Response[string]{Status: 202}, nil
+		}, web.Route{Access: web.Public(), ID: "undeclared"})
+		r.Get("/file", func(context.Context, nothing) (web.File, error) {
+			return web.File{Name: "Käse.txt", Content: web.Bytes("0123456789"), Download: true}, nil
+		}, web.Route{Access: web.Public(), ID: "file"})
+		r.Get("/long", func(context.Context, nothing) (string, error) { return strings.Repeat("a", 2000), nil }, web.Route{Access: web.Public(), ID: "long"})
+		r.Get("/stream", func(context.Context, nothing) (web.Stream, error) {
+			return web.Stream{Name: "a.zip", Write: func(w io.Writer) error { _, err := io.WriteString(w, "zip"); return err }}, nil
+		}, web.Route{Access: web.Public(), ID: "stream"})
+	})
+	check := func(got result, status int, body, header, value string) {
+		t.Helper()
+		if got.Code != status || got.Body.String() != body || header != "" && got.Header().Get(header) != value {
+			t.Errorf("%d %q %s=%q", got.Code, got.Body, header, got.Header().Get(header))
+		}
+	}
+	check(call(s, "POST", "/api/created", ""), 201, "[]", "Cache-Control", "no-store")
+	check(call(s, "POST", "/api/empty", ""), 204, "", "", "")
+	check(call(s, "POST", "/api/duplicate", ""), 200, `"x"`, "Set-Cookie", "a=b")
+	if got := call(s, "POST", "/api/undeclared", ""); got.Code != 500 {
+		t.Error(got.Code)
+	}
+	check(call(s, "GET", "/api/file", "", "Range", "bytes=2-4"), 206, "234", "Content-Disposition", "attachment; filename*=utf-8''K%C3%A4se.txt")
+	check(call(s, "GET", "/api/stream", ""), 200, "zip", "Content-Type", "application/zip")
+	long := call(s, "GET", "/api/long", "", "Accept-Encoding", "gzip")
+	zip, err := gzip.NewReader(long.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if content, _ := io.ReadAll(zip); len(content) != 2002 {
+		t.Error(len(content))
+	}
+}
+
+func TestErrors(t *testing.T) {
+	var logs bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	defer slog.SetDefault(old)
+	full := apperr.New(apperr.KindConflict, "album_full", "the album is full")
+	s := serve(t, web.Config{}, func(r *web.Router) {
+		for path, h := range map[string]func(ctx context.Context) error{
+			"own":      func(context.Context) error { return fmt.Errorf("internal words: %w", full.With("%d photos", 9)) },
+			"internal": func(context.Context) error { return errors.New("secret table") },
+			"panic":    func(context.Context) error { panic("secret panic") },
+			"slow":     func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() },
+			"retry": func(context.Context) error {
+				return &apperr.Error{Kind: apperr.KindTooManyRequests, RetryAfter: time.Minute}
+			},
+		} {
+			r.Get("/"+path, func(ctx context.Context, _ nothing) (string, error) { return "", h(ctx) }, web.Route{Access: web.Public(), ID: path, Timeout: 10 * time.Millisecond})
+		}
+	})
+	for path, want := range map[string]string{
+		"own":      `{"status":409,"title":"Conflict","code":"album_full","detail":"9 photos","requestId":"ID"}`,
+		"internal": `{"status":500,"title":"Internal Server Error","code":"internal","detail":"something went wrong on the server","requestId":"ID"}`,
+		"panic":    `{"status":500,"title":"Internal Server Error","code":"internal","detail":"something went wrong on the server","requestId":"ID"}`,
+		"slow":     `{"status":503,"title":"Service Unavailable","code":"timeout","detail":"the server needed too much time","requestId":"ID"}`,
+		"retry":    `{"status":429,"title":"Too Many Requests","code":"too_many_requests","requestId":"ID"}`,
+		"none":     `{"status":404,"title":"Not Found","code":"route_not_found","detail":"there is no route /api/none","requestId":"ID"}`,
+	} {
+		got := call(s, "GET", "/api/"+path, "")
+		if body := strings.Replace(got.Body.String(), got.Header().Get("X-Request-Id"), "ID", 1); body != want {
+			t.Errorf("%s: %s", path, body)
+		}
+	}
+	if got := call(s, "POST", "/api/own", ""); got.Code != 405 || got.Header().Get("Allow") != "GET, HEAD" {
+		t.Error(got.Code, got.Header())
+	}
+	if !strings.Contains(logs.String(), "secret table") || !strings.Contains(logs.String(), "web_test.go") {
+		t.Error("the log has no error or no stack", logs.String())
+	}
+	if !errors.Is(full.With("x"), full) || !errors.Is(full, apperr.ErrConflict) || errors.Is(apperr.Conflict("x"), full) {
+		t.Error("errors.Is")
+	}
+}
+
+func TestTrustedProxy(t *testing.T) {
+	type in struct{ Client web.Client }
+	s := serve(t, web.Config{TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")}}, func(r *web.Router) {
+		r.Get("/", func(_ context.Context, in in) (string, error) {
+			return fmt.Sprint(in.Client.Address, " ", in.Client.Secure), nil
+		}, web.Route{Access: web.Public(), ID: "x"})
+	})
+	for _, test := range []struct {
+		peer, forwarded, want string
+		tls, keepsID          bool
+	}{
+		{"203.0.113.9:1", "1.1.1.1", `"203.0.113.9 false"`, false, false},
+		{"203.0.113.9:1", "", `"203.0.113.9 true"`, true, false},
+		{"10.0.0.2:1", "6.6.6.6, 198.51.100.7, 10.0.0.3", `"198.51.100.7 true"`, false, true},
+		{"127.0.0.1:1", "198.51.100.7", `"198.51.100.7 true"`, false, true},
+	} {
+		r := httptest.NewRequest("GET", "/api/", nil)
+		r.RemoteAddr = test.peer
+		r.Header.Set("X-Forwarded-For", test.forwarded)
+		r.Header.Set("X-Forwarded-Proto", "https")
+		r.Header.Set("X-Request-Id", "from-proxy")
+		if test.tls {
+			r.TLS = &tls.ConnectionState{}
+		}
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if w.Body.String() != test.want || (w.Header().Get("X-Request-Id") == "from-proxy") != test.keepsID {
+			t.Errorf("%s: %s %s", test.peer, w.Body, w.Header().Get("X-Request-Id"))
+		}
+	}
+}
+
+func TestAPageOfADifferentSite(t *testing.T) {
+	const site, lan, evil = "https://app.example.com", "http://todo.lan:8080", "https://evil.example"
+	s := serve(t, web.Config{Origins: []string{site, lan}}, func(r *web.Router) {
+		r.Get("/", ok, web.Route{Access: web.SignedIn(), ID: "read"})
+		r.Post("/", ok, web.Route{Access: web.Public(), ID: "write"})
+	})
+	for origin, code := range map[string]string{evil: "cross_origin", "http://app.example.com": "cross_origin", site: "", lan: "", "http://example.com": "", "": ""} {
+		got := call(s, "POST", "/api/", "", "Origin", origin)
+		listed := origin == site || origin == lan
+		if got.Problem.Code != code || listed != (got.Header().Get("Access-Control-Allow-Origin") == origin && origin != "") {
+			t.Errorf("%q: %d %v %s", origin, got.Code, got.Header(), got.Body)
+		}
+	}
+	for origin, permitted := range map[string]bool{site: true, evil: false} {
+		got := call(s, "OPTIONS", "/api/", "", "Origin", origin, "Access-Control-Request-Method", "PATCH", "Access-Control-Request-Headers", "authorization,content-type")
+		h := got.Header()
+		if permitted != (h.Get("Access-Control-Allow-Origin") == origin && h.Get("Access-Control-Allow-Credentials") == "true" &&
+			strings.Contains(h.Get("Access-Control-Allow-Methods"), "PATCH") && got.Code < 300) {
+			t.Errorf("preflight of %s: %d %v", origin, got.Code, h)
+		}
+	}
+	// The page must be able to read the reason and the request ID of a refused request.
+	refused := call(s, "GET", "/api/", "", "Origin", site)
+	if h := refused.Header(); refused.Problem.Code != "unauthorized" || h.Get("Access-Control-Allow-Origin") != site ||
+		!strings.Contains(strings.ToLower(h.Get("Access-Control-Expose-Headers")), "x-request-id") {
+		t.Errorf("a refused request: %d %v", refused.Code, h)
+	}
+	for _, wrong := range []string{"app.example.com", "https://app.example.com/path", "https://*.example.com", "*"} {
+		if _, err := newServer(web.Config{Origins: []string{wrong}}, &clock.Clock{}); err == nil || !strings.Contains(err.Error(), wrong) {
+			t.Errorf("origin %s: %v", wrong, err)
+		}
+	}
+}
+
+func TestRateLimit(t *testing.T) {
+	now := time.Date(2035, 1, 1, 12, 0, 0, 0, time.UTC)
+	s, err := newServer(web.Config{}, clock.Stopped(func() time.Time { return now }), people{}, routes(func(r *web.Router) {
+		r.Post("/login", ok, web.Route{Access: web.SignedIn(), ID: "login", RateLimit: web.RateLimit{Requests: 2, Per: time.Minute}})
+		r.Post("/free", ok, web.Route{Access: web.Public(), ID: "free"})
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(address, path string) (string, string) {
+		r := httptest.NewRequest("POST", "/api"+path, http.NoBody)
+		r.RemoteAddr = address
+		out := result{ResponseRecorder: httptest.NewRecorder()}
+		s.ServeHTTP(out, r)
+		_ = json.Unmarshal(out.Body.Bytes(), &out.Problem)
+		return out.Problem.Code, out.Header().Get("Retry-After")
+	}
+	const ann, bob = "198.51.100.7:1", "198.51.100.8:1"
+	for _, step := range []struct {
+		after               time.Duration
+		address, path       string
+		code, retry, reason string
+	}{
+		{0, ann, "/login", "unauthorized", "", "the first request, and a refused sign-in counts"},
+		{0, ann, "/login", "unauthorized", "", "the second request"},
+		{0, ann, "/login", "too_many_requests", "30", "the limit"},
+		{0, ann, "/free", "", "", "a different route"},
+		{0, bob, "/login", "unauthorized", "", "a different address"},
+		{29500 * time.Millisecond, ann, "/login", "too_many_requests", "1", "a part of a second is a full one"},
+		{500 * time.Millisecond, ann, "/login", "unauthorized", "", "a refused request does not count"},
+		{0, ann, "/login", "too_many_requests", "30", "only one request is free again"},
+		{time.Hour, ann, "/login", "unauthorized", "", "the limit starts again"},
+		{0, "[2001:db8:1:1::1]:1", "/login", "unauthorized", "", "IPv6"},
+		{0, "[2001:db8:1:1::2]:1", "/login", "unauthorized", "", "the same IPv6 network"},
+		{0, "[2001:db8:1:1::3]:1", "/login", "too_many_requests", "30", "the limit of the IPv6 network"},
+		{0, "[2001:db8:1:2::1]:1", "/login", "unauthorized", "", "a different IPv6 network"},
+	} {
+		now = now.Add(step.after)
+		if code, retry := send(step.address, step.path); code != step.code || retry != step.retry {
+			t.Errorf("%s: %q, retry after %q", step.reason, code, retry)
+		}
+	}
+	_, err = newServer(web.Config{}, &clock.Clock{}, routes(func(r *web.Router) {
+		r.Post("/", ok, web.Route{Access: web.Public(), ID: "x", RateLimit: web.RateLimit{Requests: 5}})
+	}))
+	if err == nil || !strings.Contains(err.Error(), "POST /: web.RateLimit needs Requests and Per") {
+		t.Errorf("a limit without Per: %v", err)
+	}
+}
+
+func TestWebApp(t *testing.T) {
+	files := fstest.MapFS{"index.html": {Data: []byte("page")}, "_app/immutable/a.js": {Data: []byte("script")}, "_app/immutable/a.js.br": {Data: []byte("small")}}
+	s := serve(t, web.Config{}, func(r *web.Router) { r.WebApp(files) })
+	html := []string{"Accept", "text/html,*/*"}
+	for _, test := range []struct {
+		path, accept, encoding string
+		status                 int
+		body, cache            string
+	}{
+		{"/", "text/html", "", 200, "page", "no-cache"},
+		{"/albums/5", "text/html", "", 200, "page", "no-cache"},
+		{"/_app/immutable/a.js", "*/*", "", 200, "script", "public, max-age=31536000, immutable"},
+		{"/_app/immutable/a.js", "*/*", "gzip, br", 200, "small", "public, max-age=31536000, immutable"},
+		{"/_app/old.js", "*/*", "", 404, "", ""},
+		{"/api/none", "text/html", "", 404, "", ""},
+	} {
+		got := call(s, "GET", test.path, "", "Accept", test.accept, "Accept-Encoding", test.encoding)
+		if got.Code != test.status || test.body != "" && (got.Body.String() != test.body || got.Header().Get("Cache-Control") != test.cache) {
+			t.Errorf("%+v: %d %s %v", test, got.Code, got.Body, got.Header())
+		}
+	}
+	tag := call(s, "GET", "/", "", html...).Header().Get("ETag")
+	if got := call(s, "GET", "/", "", append(html, "If-None-Match", tag)...); got.Code != 304 {
+		t.Error(got.Code)
+	}
+}
+
+func TestAnInputWithoutATypeName(t *testing.T) {
+	type name struct {
+		Name string `json:"name"`
+	}
+	s := serve(t, web.Config{}, func(r *web.Router) {
+		r.Post("/one", func(_ context.Context, in struct {
+			name
+			Tags []struct {
+				Text string `json:"text"`
+			} `json:"tags"`
+		}) (string, error) {
+			return in.Name + in.Tags[0].Text, nil
+		}, web.Route{Access: web.Public(), ID: "one"})
+		r.Post("/two", func(_ context.Context, in struct {
+			name
+			Tags []struct {
+				ID int `json:"id"`
+			} `json:"tags"`
+		}) (int, error) {
+			return in.Tags[0].ID, nil
+		}, web.Route{Access: web.Public(), ID: "two"})
+	})
+	if got := call(s, "POST", "/api/one", `{"name":"a","tags":[{"text":"b"}]}`); got.Body.String() != `"ab"` {
+		t.Error(got.Body)
+	}
+	document := compact(t, call(s, "GET", "/api/openapi.json", "").Body.Bytes())
+	for _, want := range []string{`"OneRequest":{`, `"TwoRequest":{`} {
+		if !strings.Contains(document, want) {
+			t.Errorf("no %s in %s", want, document)
+		}
+	}
+}
+
+type albums struct{}
+
+func (albums) list(context.Context, struct{ User person }) ([]Role, error) { return nil, nil }
+
+func TestTheDocumentShowsTheRule(t *testing.T) {
+	s := serve(t, web.Config{}, func(r *web.Router) {
+		r.Get("/albums", albums{}.list, web.Route{Access: web.Needs(Viewer)})
+		r.Get("/public", ok, web.Route{Access: web.Public()})
+	})
+	document := compact(t, call(s, "GET", "/api/openapi.json", "").Body.Bytes())
+	for _, want := range []string{
+		`"operationId":"albumsList"`, `"security":[{"bearer":[]}]`, `"x-permission":"viewer"`,
+		`"security":[]`, `"Role":{"enum":["viewer","editor"],"type":"string"}`, `"items":{"$ref":"#/components/schemas/Role"}`,
+	} {
+		if !strings.Contains(document, want) {
+			t.Errorf("no %s in %s", want, document)
+		}
+	}
+}
+
+func TestStartupErrors(t *testing.T) {
+	type twice struct {
+		ID    int `path:"id"`
+		Other int `json:"id"`
+	}
+	type upload struct {
+		Content io.Reader `body:"*/*"`
+	}
+	for want, register := range map[string]routes{
+		`GET /x: no access rule. Set Access in web.Route to web.Needs, web.SignedIn or web.Public`:                func(r *web.Router) { r.Get("/x", ok, web.Route{}) },
+		`GET /x: "vewer" is not in web_test.Role.Values`:                                                          func(r *web.Router) { r.Get("/x", ok, web.Route{Access: web.Needs(Role("vewer"))}) },
+		`GET /x: the route is public, so struct { User web_test.person }.User can be empty. Use *web_test.person`: func(r *web.Router) { r.Get("/x", albums{}.list, web.Route{Access: web.Public()}) },
+		`GET /x/{id}: the path has {id}, and web_test.nothing has no field with path:"id"`:                        func(r *web.Router) { r.Get("/x/{id}", ok, web.Route{Access: web.Public()}) },
+		`GET /x/{id}: web_test.twice has two fields with the name "id"`: func(r *web.Router) {
+			r.Get("/x/{id}", func(context.Context, twice) (int, error) { return 0, nil }, web.Route{Access: web.Public()})
+		},
+		`POST /x: a route with an upload needs MaxBody in web.Route`: func(r *web.Router) {
+			r.Post("/x", func(context.Context, upload) (int, error) { return 0, nil }, web.Route{Access: web.Public()})
+		},
+		`GET /y: GET /x has the same operation ID "ok". Set ID in web.Route`: func(r *web.Router) {
+			r.Get("/x", ok, web.Route{Access: web.Public()})
+			r.Get("/y", ok, web.Route{Access: web.Public()})
+		},
+		`GET /x: the handler has no name. Set ID in web.Route, or use a method`: func(r *web.Router) {
+			r.Get("/x", func(context.Context, nothing) (int, error) { return 0, nil }, web.Route{Access: web.Public()})
+		},
+		`the web application has no index.html. Build it before the server`: func(r *web.Router) { r.WebApp(fstest.MapFS{}) },
+	} {
+		_, err := newServer(web.Config{}, &clock.Clock{}, people{}, register)
+		if err == nil || err.Error() != want {
+			t.Errorf("got  %v\nwant %s", err, want)
+		}
+	}
+	if _, err := newServer(web.Config{}, &clock.Clock{}, routes(func(r *web.Router) { r.Get("/x", ok, web.Route{Access: web.SignedIn()}) })); err == nil || err.Error() != "GET /x: the route needs a user, and no component calls SignIn in RegisterInputs" {
+		t.Error(err)
+	}
+}
+
+func compact(t *testing.T, document []byte) string {
+	t.Helper()
+	short, err := jsontext.AppendFormat(nil, document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(short)
+}
+
+func TestAStreamThatFailsEndsTheConnection(t *testing.T) {
+	server := httptest.NewServer(serve(t, web.Config{}, func(r *web.Router) {
+		r.Get("/export", func(context.Context, nothing) (web.Stream, error) {
+			return web.Stream{Name: "a.csv", Write: func(w io.Writer) error {
+				_, _ = io.WriteString(w, "title\n")
+				return errors.New("the database stopped")
+			}}, nil
+		}, web.Route{Access: web.Public(), ID: "export"})
+	}))
+	defer server.Close()
+	r, err := http.Get(server.URL + "/api/export")
+	if err == nil {
+		defer r.Body.Close()
+		_, err = io.ReadAll(r.Body)
+	}
+	if err == nil {
+		t.Error("the client cannot see that the content is not complete")
+	}
+}
+
+func TestABackgroundProcessHasOnlyHealth(t *testing.T) {
+	a, err := app.New(gusset.App{Only: gusset.WorkBackground, Modules: []gusset.Module{web.Module(web.Config{}), river.Module(river.Postgres), broadcast.Postgres(), {Name: "test", Layers: gusset.Layers{"all": {
+		func() (*sql.DB, error) { return sql.Open("pgx", "postgres://nobody@127.0.0.1:1/none") },
+		func() routes {
+			return func(r *web.Router) { r.Get("/", ok, web.Route{Access: web.Public(), ID: "x"}) }
+		},
+	}}}}}.Spec(nothing{}, &clock.Clock{}, process.Info{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, _ := app.Find[interface {
+		http.Handler
+		app.Part
+	}](a)
+	for path, status := range map[string]int{"/api/": 404, "/livez": 200, "/readyz": 503} {
+		if got := call(server, "GET", path, ""); got.Code != status {
+			t.Errorf("%s: %d", path, got.Code)
+		}
+	}
+}

@@ -1,0 +1,379 @@
+{
+  "format": 1,
+  "dialect": "sqlite",
+  "latest": "0001_initial",
+  "tables": [
+    {
+      "name": "notifications",
+      "columns": [
+        {
+          "name": "id",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "datetime"
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "text",
+          "type": "text"
+        }
+      ],
+      "primaryKey": {
+        "name": "notifications_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "notifications_user_id_idx",
+          "parts": [
+            {
+              "column": "user_id"
+            }
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "notifications_user_id_fkey",
+          "columns": [
+            "user_id"
+          ],
+          "refTable": "users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE"
+        }
+      ]
+    },
+    {
+      "name": "project_members",
+      "columns": [
+        {
+          "name": "project_id",
+          "type": "text"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        }
+      ],
+      "primaryKey": {
+        "name": "project_members_pkey",
+        "columns": [
+          "project_id",
+          "user_id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "project_members_user_id_idx",
+          "parts": [
+            {
+              "column": "user_id"
+            }
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "project_members_project_id_fkey",
+          "columns": [
+            "project_id"
+          ],
+          "refTable": "projects",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE"
+        },
+        {
+          "name": "project_members_user_id_fkey",
+          "columns": [
+            "user_id"
+          ],
+          "refTable": "users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE"
+        }
+      ]
+    },
+    {
+      "name": "projects",
+      "columns": [
+        {
+          "name": "id",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "datetime"
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime"
+        },
+        {
+          "name": "owner_id",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "primaryKey": {
+        "name": "projects_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "projects_owner_id_idx",
+          "parts": [
+            {
+              "column": "owner_id"
+            }
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "projects_owner_id_fkey",
+          "columns": [
+            "owner_id"
+          ],
+          "refTable": "users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE"
+        }
+      ]
+    },
+    {
+      "name": "sessions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "datetime"
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime"
+        },
+        {
+          "name": "user_id",
+          "type": "text"
+        },
+        {
+          "name": "token_hash",
+          "type": "text"
+        }
+      ],
+      "primaryKey": {
+        "name": "sessions_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "uniques": [
+        {
+          "name": "sessions_token_hash_key",
+          "columns": [
+            "token_hash"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sessions_user_id_idx",
+          "parts": [
+            {
+              "column": "user_id"
+            }
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "sessions_user_id_fkey",
+          "columns": [
+            "user_id"
+          ],
+          "refTable": "users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE"
+        }
+      ]
+    },
+    {
+      "name": "tasks",
+      "columns": [
+        {
+          "name": "id",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "datetime"
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime"
+        },
+        {
+          "name": "project_id",
+          "type": "text"
+        },
+        {
+          "name": "title",
+          "type": "text"
+        },
+        {
+          "name": "labels",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "assignee_id",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "due_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "done_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "primaryKey": {
+        "name": "tasks_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "tasks_assignee_id_idx",
+          "parts": [
+            {
+              "column": "assignee_id"
+            }
+          ]
+        },
+        {
+          "name": "tasks_due_at_idx",
+          "parts": [
+            {
+              "column": "due_at"
+            }
+          ]
+        },
+        {
+          "name": "tasks_project_id_idx",
+          "parts": [
+            {
+              "column": "project_id"
+            }
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "tasks_assignee_id_fkey",
+          "columns": [
+            "assignee_id"
+          ],
+          "refTable": "users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "SET NULL"
+        },
+        {
+          "name": "tasks_project_id_fkey",
+          "columns": [
+            "project_id"
+          ],
+          "refTable": "projects",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE"
+        }
+      ]
+    },
+    {
+      "name": "users",
+      "columns": [
+        {
+          "name": "id",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "datetime"
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "email",
+          "type": "text"
+        },
+        {
+          "name": "password_hash",
+          "type": "text"
+        },
+        {
+          "name": "role",
+          "type": "text"
+        }
+      ],
+      "primaryKey": {
+        "name": "users_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "uniques": [
+        {
+          "name": "users_email_key",
+          "columns": [
+            "email"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+version: "2"
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - errcheck
+    - errorlint
+    - gosec
+    - govet
+    - ineffassign
+    - misspell
+    - nilerr
+    - noctx
+    - sqlclosecheck
+    - staticcheck
+    - unconvert
+    - unparam
+    - unused
+    - wastedassign
+  settings:
+    errcheck:
+      exclude-functions:
+        - fmt.Fprint(io.Writer)
+        - fmt.Fprintf(io.Writer)
+        - fmt.Fprintln(io.Writer)
+        - (io.Closer).Close
+        - (*database/sql.Rows).Close
+        - (net/http.File).Close
+    gosec:
+      excludes: [G124, G202, G304, G404, G705] # each one was checked: cookies of the caller, constant SQL, files that the operator names
+    staticcheck:
+      checks: ["all", "-ST1000", "-ST1005", "-ST1020", "-ST1021", "-ST1022", "-S1016"] # a message is a sentence for a person
+  exclusions:
+    presets: [std-error-handling]
+    rules:
+      - path: gussettest/live.go # an upgraded connection has no body
+        linters: [bodyclose]
+      - path: _test\.go
+        linters: [bodyclose, errcheck, errorlint, gosec, noctx, unparam, sqlclosecheck]

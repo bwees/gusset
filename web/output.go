@@ -1,0 +1,197 @@
+package web
+
+import (
+	"bytes"
+	"compress/gzip"
+	"encoding/json/v2"
+	"fmt"
+	"io"
+	"log/slog"
+	"mime"
+	"net/http"
+	"path"
+	"reflect"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/bwees/gusset"
+	"github.com/bwees/gusset/internal/input"
+)
+
+const (
+	unknownContent = "application/octet-stream"
+	gzipMin        = 1 << 10
+	privateContent = "private, no-cache"
+)
+
+// Response is an output with headers, cookies or a status. A handler that needs none of them returns the body type.
+type Response[T any] struct {
+	Body    T
+	Header  http.Header
+	Cookies []*http.Cookie
+	Status  int
+}
+
+type response interface {
+	parts() (body any, header http.Header, cookies []*http.Cookie, status int)
+	body() reflect.Type
+}
+
+func (r Response[T]) parts() (any, http.Header, []*http.Cookie, int) {
+	return r.Body, r.Header, r.Cookies, r.Status
+}
+func (Response[T]) body() reflect.Type { return reflect.TypeFor[T]() }
+
+// File is an output with content. It supports Range requests. The content type comes from the Name.
+type File struct {
+	Name     string
+	Modified time.Time
+	Content  io.ReadSeekCloser
+	// Download makes the browser save the file, and not show it.
+	Download bool
+}
+
+// Stream is an output of unknown length, such as an archive. An error after the first byte ends the connection.
+type Stream struct {
+	Name  string
+	Write func(w io.Writer) error
+}
+
+// Bytes is content from memory.
+func Bytes[T string | []byte](content T) io.ReadSeekCloser {
+	return nopCloser{bytes.NewReader([]byte(content))}
+}
+
+type nopCloser struct{ io.ReadSeeker }
+
+func (nopCloser) Close() error { return nil }
+
+type bodyKind int
+
+const (
+	noBody bodyKind = iota
+	jsonBody
+	fileBody
+	streamBody
+)
+
+// body is what an output type sends.
+type body struct {
+	kind    bodyKind
+	json    reflect.Type // of a jsonBody
+	content string       // the content type of a file
+}
+
+func bodyOf(out reflect.Type) body {
+	if r, ok := reflect.Zero(out).Interface().(response); ok {
+		out = r.body()
+	}
+	switch out {
+	case reflect.TypeFor[gusset.None]():
+		return body{kind: noBody}
+	case reflect.TypeFor[File]():
+		return body{kind: fileBody, content: unknownContent}
+	case reflect.TypeFor[Stream]():
+		return body{kind: streamBody, content: unknownContent}
+	}
+	return body{kind: jsonBody, json: out}
+}
+
+// send writes the output of a handler. statuses are the ones in the OpenAPI document, and the first is the default.
+func send(w http.ResponseWriter, r *http.Request, statuses []int, out any) error {
+	status := statuses[0]
+	var extra http.Header
+	if full, ok := out.(response); ok {
+		var cookies []*http.Cookie
+		var selected int
+		out, extra, cookies, selected = full.parts()
+		if selected != 0 && !slices.Contains(statuses, selected) {
+			return fmt.Errorf("status %d is not in the web.Route of this route", selected)
+		} else if selected != 0 {
+			status = selected
+		}
+		for _, cookie := range cookies {
+			http.SetCookie(w, cookie)
+		}
+	}
+	switch v := out.(type) {
+	case gusset.None:
+		setHeaders(w, extra)
+		w.WriteHeader(status)
+		return nil
+	case File:
+		return sendFile(w, r, v, extra)
+	case Stream:
+		return sendStream(w, r, status, v, extra)
+	default:
+		return sendJSON(w, r, status, v, extra)
+	}
+}
+
+func setHeaders(w http.ResponseWriter, extra http.Header) {
+	for name, values := range extra {
+		w.Header()[http.CanonicalHeaderKey(name)] = values
+	}
+}
+
+func sendFile(w http.ResponseWriter, r *http.Request, f File, extra http.Header) error {
+	if f.Content == nil {
+		return fmt.Errorf("the web.File %q has no Content", f.Name)
+	}
+	defer f.Content.Close()
+	describeFile(w.Header(), f.Name, f.Download)
+	setHeaders(w, extra)
+	http.ServeContent(w, r, f.Name, f.Modified, f.Content)
+	return nil
+}
+
+func sendStream(w http.ResponseWriter, r *http.Request, status int, s Stream, extra http.Header) error {
+	describeFile(w.Header(), s.Name, true)
+	setHeaders(w, extra)
+	w.WriteHeader(status)
+	if err := s.Write(w); err != nil {
+		slog.ErrorContext(r.Context(), "stream failed", "path", r.URL.Path, "error", err)
+		panic(http.ErrAbortHandler) // the client then knows that the content is not complete
+	}
+	return nil
+}
+
+func sendJSON(w http.ResponseWriter, r *http.Request, status int, out any, extra http.Header) error {
+	content, err := json.Marshal(out)
+	if err != nil {
+		return err
+	}
+	header := w.Header()
+	header.Set("Content-Type", input.JSON)
+	if len(content) >= gzipMin {
+		header.Add("Vary", "Accept-Encoding")
+		if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			header.Set("Content-Encoding", "gzip")
+			content = compress(content)
+		}
+	}
+	setHeaders(w, extra)
+	w.WriteHeader(status)
+	_, _ = w.Write(content)
+	return nil
+}
+
+func compress(content []byte) []byte {
+	var small bytes.Buffer
+	zip, _ := gzip.NewWriterLevel(&small, gzip.BestSpeed)
+	_, _ = zip.Write(content) // a buffer has no error
+	_ = zip.Close()
+	return small.Bytes()
+}
+
+func describeFile(h http.Header, name string, download bool) {
+	h.Set("Cache-Control", privateContent)
+	h.Set("Content-Type", unknownContent)
+	if kind := mime.TypeByExtension(path.Ext(name)); kind != "" {
+		h.Set("Content-Type", kind)
+	}
+	if download {
+		h.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
+	}
+}
