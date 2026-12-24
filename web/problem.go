@@ -58,7 +58,8 @@ var statusByKind = map[apperr.Kind]int{
 }
 
 // ProblemOf turns err into the error for a client, and hides an error that is not for it. It is for an http.Handler in
-// Router.Handle that writes errors in its own form. WriteError writes the usual one.
+// Router.Handle that writes errors in its own form. Write a hidden error to the log yourself, because the result has only the
+// status 500. WriteError does both, in the usual form.
 func ProblemOf(ctx context.Context, err error) Problem {
 	p := *errInternal
 	if expected, ok := errors.AsType[*apperr.Error](err); ok && statusByKind[expected.Kind] != 0 {
@@ -88,7 +89,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	p := ProblemOf(r.Context(), err)
 	if p.Status == http.StatusInternalServerError || p.Code == errTimeout.Code {
-		slog.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "error", err)
+		slog.ErrorContext(r.Context(), "request failed", "method", r.Method, routeAttr(r), "error", err)
 	}
 	if expected, ok := errors.AsType[*apperr.Error](err); ok && expected.RetryAfter > 0 {
 		w.Header().Set(retryAfterHeader, strconv.Itoa(int(math.Ceil(expected.RetryAfter.Seconds()))))

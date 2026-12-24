@@ -21,6 +21,20 @@ An entry has this form:
 
 Before version 1, a change that breaks applications increases the second number: `0.3.0` to `0.4.0`. Each other change increases the third number.
 
+## To 0.2.0
+
+> **A log line has the pattern of the route, and not the path.** *No message.*
+> Before: `path=/api/projects/0192f0c1-…`
+> After: `route=/api/projects/{id}`
+
+> **The texts of wrong fields are new.** *No message.* A program must compare the `code`, and not a text.
+> Before: `expected length >= 8`
+> After: `must have at least 8 characters`
+
+> **gusset reads the files of `r.WebApp` at the start of the server.** *Startup error, as before.* A command no longer needs them.
+
+> **`index.html` is also the response to a request without `Accept: text/html`,** such as a health check of `/`. *No message.*
+
 ## Know the tables of gusset
 
 gusset never changes the tables of your application. Only an application with [`river.Module`](../guide/background-work.md#keep-jobs-after-a-restart) has tables of gusset: `river_…` for jobs, and `gusset_schedule` for schedules.

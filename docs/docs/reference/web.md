@@ -58,6 +58,8 @@ These tags check a value:
 | `minItems`, `maxItems`, `uniqueItems` | Lists |
 | `default` | A missing parameter, or a missing field at the first level of the body |
 
+A message says what the value must be, such as `must have at least 8 characters`. It never has the value itself.
+
 ### Missing and null
 
 | Go | Missing | `null` |
@@ -67,6 +69,8 @@ These tags check a value:
 | `Title *string` with `json:"title,omitzero"` | `nil` | Error |
 | `Title *string` with `json:"title"` | Error | `nil` |
 | `Note patch.Field[string]` with `json:"note,omitzero"` | `Set` is false | `Set` is true, `Value` is `nil` |
+
+In an input, `omitempty` has the same effect as `omitzero`.
 
 ## Output types
 
@@ -88,6 +92,8 @@ These tags check a value:
 
 - The `Name` of a file decides its content type. `web.Bytes` makes a `Content` from a `string` or a `[]byte`.
 - A browser always saves a `web.Stream`, and does not show it.
+- A `HEAD` request runs the handler, but not the function `Write` of a `web.Stream`.
+- The status is the one of the route. For a part of a file it is 206, and for an unchanged file 304.
 
 ## Sign-in
 
@@ -148,7 +154,7 @@ If the client accepts gzip, gusset compresses JSON of 1 KB or more.
 |---|---|---|
 | `WEB_ADDRESS` | `:8080` | Where the server listens |
 | `WEB_TRUSTED_PROXIES` | None | [Your proxies](../operate/proxy.md), such as `172.18.0.0/16` |
-| `WEB_ORIGINS` | None | [Other origins](../guide/web-application.md#use-a-different-origin) that can use the API, such as `https://app.example.com` |
+| `WEB_ORIGINS` | None | [Other origins](../guide/web-application.md#use-a-different-origin) that can use the API, such as `https://app.example.com`. Capital letters and a default port have no effect. |
 
 The field `Live` has no variable. Set it in your code to change the [limits of live events](background-work.md#limits-of-live-events).
 
@@ -156,7 +162,7 @@ The field `Live` has no variable. Set it in your code to change the [limits of l
 
 | In the document | Comes from |
 |---|---|
-| Title and version | The name of the first module, and the version of the binary |
+| Title and version | The name of the first module, and the version of the binary or its commit |
 | `operationId`: `projectCreate` | The service and its method: `ProjectService.Create` |
 | Tag: `project` | The controller: `ProjectController` |
 | Names of schemas | Names of Go types |
@@ -190,4 +196,4 @@ Each message about a route starts with its method and path, such as `GET /projec
 | `web.Needs` without `Can` | `web.Needs asks services.CurrentUser, and it has no method Can(permission string) bool` |
 | Two sign-in functions | `SignIn is called for services.CurrentUser and for services.Guest. Remove one` |
 | Two `Resolve` functions for one type | `RegisterInputs has two functions for middleware.TimeZone. Remove one` |
-| No built web application | `the web application has no index.html. Build it before the server` |
+| No built web application, only at the start of the server | `the web application has no index.html. Build it before the server` |

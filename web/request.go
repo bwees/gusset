@@ -1,7 +1,9 @@
 package web
 
 import (
+	"cmp"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
@@ -89,7 +91,7 @@ func (s *server) secure(next http.Handler) http.Handler {
 	})
 }
 
-// behindProxy puts the address of the client into RemoteAddr and the scheme into URL.Scheme.
+// behindProxy puts the address of the client into RemoteAddr, the scheme into URL.Scheme and the public host into Host.
 // It uses the X-Forwarded headers only when the connection comes from a trusted proxy.
 func (s *server) behindProxy(r *http.Request) (*http.Request, bool) {
 	scheme := schemeHTTP
@@ -102,11 +104,17 @@ func (s *server) behindProxy(r *http.Request) (*http.Request, bool) {
 	}
 	peer, _ := netip.ParseAddr(host)
 	peer = peer.Unmap()
-	trusted := s.trusts(peer)
+	trusted, proto, public := s.trusts(peer), last(r.Header.Values("X-Forwarded-Proto")), ""
+	if !trusted && proto != "" {
+		s.warnOfProxy.Do(func() {
+			slog.WarnContext(r.Context(), fmt.Sprintf("X-Forwarded-Proto from %s is ignored. If this is your proxy, set WEB_TRUSTED_PROXIES", peer))
+		})
+	}
 	if trusted {
-		if proto := last(r.Header.Values("X-Forwarded-Proto")); proto == schemeHTTPS || proto == schemeHTTP {
+		if proto == schemeHTTPS || proto == schemeHTTP {
 			scheme = proto
 		}
+		public = last(r.Header.Values("X-Forwarded-Host"))
 		hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
 		for i := len(hops) - 1; i >= 0 && s.trusts(peer); i-- {
 			hop, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
@@ -117,9 +125,9 @@ func (s *server) behindProxy(r *http.Request) (*http.Request, bool) {
 		}
 	}
 	out := r.WithContext(r.Context())
-	url := *r.URL
-	url.Scheme = scheme
-	out.URL = &url
+	address := *r.URL
+	address.Scheme = scheme
+	out.URL, out.Host = &address, cmp.Or(public, r.Host)
 	if peer.IsValid() {
 		out.RemoteAddr = peer.String()
 	}
@@ -151,18 +159,21 @@ var errCrossOrigin = apperr.New(apperr.KindForbidden, "cross_origin", "a page of
 // otherOrigins refuses each change from a page of a different site, except the sites in Origins. Those also get CORS.
 func (s *server) otherOrigins(next http.Handler) (http.Handler, error) {
 	protect := http.NewCrossOriginProtection()
-	for _, origin := range s.config.Origins {
-		if err := protect.AddTrustedOrigin(origin); err != nil || strings.Contains(origin, "*") {
+	origins := make([]string, len(s.config.Origins))
+	for i, origin := range s.config.Origins {
+		origins[i] = asBrowser(origin)
+		if err := protect.AddTrustedOrigin(origins[i]); err != nil || strings.Contains(origin, "*") {
 			return nil, fmt.Errorf("the origin %q must be a scheme and a host, such as https://app.example.com", origin)
 		}
 	}
+	s.live.origins = origins
 	protect.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fail(w, r, errCrossOrigin) }))
 	protected := protect.Handler(next)
-	if len(s.config.Origins) == 0 {
+	if len(origins) == 0 {
 		return protected, nil
 	}
 	share, err := cors.NewMiddleware(cors.Config{
-		Origins:                            s.config.Origins,
+		Origins:                            origins,
 		Credentialed:                       true,
 		DangerouslyTolerateInsecureOrigins: true, // a home network can have no HTTPS
 		Methods:                            []string{http.MethodPut, http.MethodPatch, http.MethodDelete},
@@ -171,9 +182,18 @@ func (s *server) otherOrigins(next http.Handler) (http.Handler, error) {
 		MaxAgeInSeconds:                    int(preflightAge.Seconds()),
 	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("WEB_ORIGINS: %w", err)
 	}
 	return share.Wrap(protected), nil
+}
+
+var defaultPorts = map[string]string{schemeHTTP: ":80", schemeHTTPS: ":443"}
+
+// asBrowser writes an origin as a browser sends it: in small letters, and without the default port.
+func asBrowser(origin string) string {
+	origin = strings.ToLower(origin)
+	scheme, _, _ := strings.Cut(origin, "://")
+	return strings.TrimSuffix(origin, defaultPorts[scheme])
 }
 
 // serve selects live events, a route, the web application, or an error.

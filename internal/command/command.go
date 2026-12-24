@@ -117,7 +117,7 @@ func Parse(name string, args []string, in reflect.Value, out io.Writer) error {
 	}
 	if flags.NArg() != len(positions) {
 		flags.Usage()
-		return fmt.Errorf("%s needs %d arguments, got %d", name, len(positions), flags.NArg())
+		return fmt.Errorf("%s: wrong number of arguments. Want %d, got %d", name, len(positions), flags.NArg())
 	}
 	for i, v := range positions {
 		v.SetString(flags.Arg(i))

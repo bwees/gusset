@@ -102,7 +102,7 @@ func TestCommandsOfTheBinary(t *testing.T) {
 		out, failed string // regular expressions for the complete text
 	}{
 		"your command":          {[]string{host}, []string{"greet", "-loud", "-times", "2", "ann"}, 0, "hello ANN\nhello ANN\n", ""},
-		"wrong use":             {[]string{host}, []string{"greet"}, 1, "Usage: greet \\[flags\\] <name>\n(.*\n)*", "error: greet needs 1 arguments, got 0\n"},
+		"wrong use":             {[]string{host}, []string{"greet"}, 1, "Usage: greet \\[flags\\] <name>\n(.*\n)*", "error: greet: wrong number of arguments. Want 1, got 0\n"},
 		"help of a command":     {[]string{host}, []string{"greet", "-h"}, 0, "Usage: greet \\[flags\\] <name>\n(.*\n)*", ""},
 		"unknown command":       {[]string{host}, []string{"reset"}, 1, "", `error: unknown command "reset". Run "\S+ help"` + "\n"},
 		"help":                  {[]string{}, []string{"help"}, 0, "Commands:\n  serve +Run the application\n  help .*\n  config .*\n  migrate .*\n  health .*\n  openapi .*\n  greet +Say hello\n  work .*\n", ""},

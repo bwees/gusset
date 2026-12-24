@@ -125,7 +125,7 @@ The path is always `/api/socket.io`. The server supports only WebSocket.
 | `disconnect` with "io server disconnect" | The session ended | No |
 | `disconnect` with "transport close" | Network failure, restart, or slow client | Yes |
 
-A browser adds the cookie for a page of each site. So the server compares the `Origin` of the browser with the host of the request. The same host can always connect. A client without `Origin`, such as a mobile application, also can. A reverse proxy must keep the `Host` header.
+A browser adds the cookie for a page of each site. So the server compares the `Origin` of the browser with the host of the request. The same host can always connect. A client without `Origin`, such as a mobile application, also can. A reverse proxy must keep the `Host` header, or send [`X-Forwarded-Host`](../operate/proxy.md#if-gusset-refuses-your-own-site).
 
 ## Startup errors
 

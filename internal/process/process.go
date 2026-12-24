@@ -33,12 +33,30 @@ type Info struct {
 	WebAddress string
 }
 
-// Version is the version of the binary.
+const (
+	noVersion   = "(devel)"
+	vcsRevision = "vcs.revision"
+)
+
+// Version is the version of the binary, or its commit. Go knows no version for a module without a domain in its name.
 func Version() string {
-	if info, ok := debug.ReadBuildInfo(); ok {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return ""
+	}
+	return versionOf(info)
+}
+
+func versionOf(info *debug.BuildInfo) string {
+	if info.Main.Version != noVersion {
 		return info.Main.Version
 	}
-	return ""
+	for _, s := range info.Settings {
+		if s.Key == vcsRevision {
+			return s.Value
+		}
+	}
+	return noVersion
 }
 
 // Check refuses a wrong value of App.Only.

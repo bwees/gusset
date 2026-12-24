@@ -68,6 +68,6 @@ An application with `web.Config` also has the [variables of the web server](web.
 | A field has the name of a [variable of gusset](#variables) | `config.Config.Level has the variable LOG_LEVEL, which gusset reads itself. Use a different name` |
 | Two nested fields have the same type, and a constructor asks for it | `repositories.Client needs config.Server, but config.Config has 2: Main, Backup. Ask for config.Config` |
 | Two controllers add the same command | `command "reset-password" exists two times: controllers.AdminController, controllers.UserController. Rename one` |
-| A wrong number of arguments | `reset-password needs 1 arguments, got 0` |
+| A wrong number of arguments | `reset-password: wrong number of arguments. Want 1, got 0` |
 | A field of a command without a tag | `command "reset-password": services.ResetPassword.Keep needs exactly one of the tags arg and flag` |
 | Unknown command | `unknown command "reset". Run "todo help"` |

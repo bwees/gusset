@@ -124,6 +124,23 @@ func (d *DB) Tables(ctx context.Context) *schema.Tables {
 
 A repository then starts each query with `r.db.Tables(ctx)`.
 
+Some ORMs open the database themselves, and return a type of their own. Add a second constructor, so that gusset also finds the `*sql.DB`. This is the code for [`gorm`](https://pkg.go.dev/gorm.io/gorm):
+
+```go
+func OpenSQL(db *gorm.DB) (*sql.DB, error) { return db.DB() }
+
+// Tables uses the transaction in ctx, if there is one.
+func (r *TaskRepository) Tables(ctx context.Context) *gorm.DB {
+	db := r.db.WithContext(ctx)
+	if tx := gusset.CurrentTx(ctx); tx != nil {
+		db.Statement.ConnPool = tx
+	}
+	return db
+}
+```
+
+`gorm.Open` connects in the constructor. So each [command](commands.md) also opens the database, and the folder of a SQLite file must exist before.
+
 Do not begin a transaction with the ORM. gusset does not see it, so a job leaves before the commit.
 
 ## Return an error that the client understands

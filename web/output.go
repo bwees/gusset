@@ -12,7 +12,6 @@ import (
 	"path"
 	"reflect"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/bwees/gusset"
@@ -121,7 +120,7 @@ func send(w http.ResponseWriter, r *http.Request, statuses []int, out any) error
 		w.WriteHeader(status)
 		return nil
 	case File:
-		return sendFile(w, r, v, extra)
+		return sendFile(w, r, status, v, extra)
 	case Stream:
 		return sendStream(w, r, status, v, extra)
 	default:
@@ -135,23 +134,44 @@ func setHeaders(w http.ResponseWriter, extra http.Header) {
 	}
 }
 
-func sendFile(w http.ResponseWriter, r *http.Request, f File, extra http.Header) error {
+func sendFile(w http.ResponseWriter, r *http.Request, status int, f File, extra http.Header) error {
 	if f.Content == nil {
 		return fmt.Errorf("the web.File %q has no Content", f.Name)
 	}
 	defer f.Content.Close()
 	describeFile(w.Header(), f.Name, f.Download)
 	setHeaders(w, extra)
+	if status != http.StatusOK {
+		w = &withStatus{w, status}
+	}
 	http.ServeContent(w, r, f.Name, f.Modified, f.Content)
 	return nil
 }
+
+// withStatus replaces the status 200 of http.ServeContent. A part of a file and an unchanged file keep their own.
+type withStatus struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *withStatus) WriteHeader(status int) {
+	if status == http.StatusOK {
+		status = w.status
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *withStatus) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func sendStream(w http.ResponseWriter, r *http.Request, status int, s Stream, extra http.Header) error {
 	describeFile(w.Header(), s.Name, true)
 	setHeaders(w, extra)
 	w.WriteHeader(status)
+	if r.Method == http.MethodHead {
+		return nil
+	}
 	if err := s.Write(w); err != nil {
-		slog.ErrorContext(r.Context(), "stream failed", "path", r.URL.Path, "error", err)
+		slog.ErrorContext(r.Context(), "stream failed", routeAttr(r), "error", err)
 		panic(http.ErrAbortHandler) // the client then knows that the content is not complete
 	}
 	return nil
@@ -166,7 +186,7 @@ func sendJSON(w http.ResponseWriter, r *http.Request, status int, out any, extra
 	header.Set("Content-Type", input.JSON)
 	if len(content) >= gzipMin {
 		header.Add("Vary", "Accept-Encoding")
-		if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		if accepted(r.Header.Values("Accept-Encoding"), "gzip") != "" {
 			header.Set("Content-Encoding", "gzip")
 			content = compress(content)
 		}

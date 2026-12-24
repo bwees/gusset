@@ -76,22 +76,28 @@ func serve(t *testing.T, c web.Config, register routes) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := server.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = server.Stop(context.Background()) })
 	return server
 }
 
+type server interface {
+	http.Handler
+	app.Part
+}
+
 // newServer builds the web server of an application that has these components.
-func newServer(c web.Config, now *clock.Clock, components ...any) (http.Handler, error) {
-	spec := gusset.App{Modules: []gusset.Module{web.Module(c)}}.Spec(nothing{}, now, process.Info{})
+func newServer(c web.Config, now *clock.Clock, components ...any) (server, error) {
+	spec := gusset.App{Modules: []gusset.Module{web.Module(c)}}.Spec(nothing{}, now, process.Info{WebAddress: "127.0.0.1:0"})
 	spec.Values = append(spec.Values, components...)
 	a, err := app.New(spec)
 	if err != nil {
 		return nil, err
 	}
-	server, _ := app.Find[interface {
-		http.Handler
-		app.Part
-	}](a)
-	return server, nil
+	found, _ := app.Find[server](a)
+	return found, nil
 }
 
 type result struct {
@@ -230,9 +236,9 @@ func TestInput(t *testing.T) {
 	}
 
 	for _, test := range []struct{ path, body, want string }{
-		{"x?limit=0&role=boss", valid + `}`, "id has a wrong value; limit expected number >= 1; role expected value to be one of \"viewer, editor\""},
-		{"5", `{"name":"a","password":"short","nick":null,"NAME":"x"}`, "NAME is not a known field; cover is required; name expected length >= 2; nick must not be null; password expected length >= 8"},
-		{"5", valid + `,"members":[{"role":"viewer"},{"role":"boss"}]}`, `members[1].role expected value to be one of "viewer, editor"`},
+		{"x?limit=0&role=boss", valid + `}`, "id has a wrong value; limit must be at least 1; role must be one of viewer, editor"},
+		{"5", `{"name":"a","password":"short","nick":null,"NAME":"x"}`, "NAME is not a known field; cover is required; name must have at least 2 characters; nick must not be null; password must have at least 8 characters"},
+		{"5", valid + `,"members":[{"role":"viewer"},{"role":"boss"}]}`, `members[1].role must be one of viewer, editor`},
 		{"5", `{"name":"12345678","password":"12345678","cover":null}`, "password must not be the name"},
 	} {
 		res := send(test.path, test.body)
@@ -293,6 +299,7 @@ func TestUpload(t *testing.T) {
 }
 
 func TestOutput(t *testing.T) {
+	streams := 0
 	s := serve(t, web.Config{}, func(r *web.Router) {
 		r.Post("/created", func(context.Context, nothing) ([]string, error) { return nil, nil }, web.Route{Access: web.Public(), ID: "created"})
 		r.Post("/empty", ok, web.Route{Access: web.Public(), ID: "empty"})
@@ -305,9 +312,12 @@ func TestOutput(t *testing.T) {
 		r.Get("/file", func(context.Context, nothing) (web.File, error) {
 			return web.File{Name: "Käse.txt", Content: web.Bytes("0123456789"), Download: true}, nil
 		}, web.Route{Access: web.Public(), ID: "file"})
+		r.Post("/report", func(context.Context, nothing) (web.File, error) {
+			return web.File{Name: "a.txt", Content: web.Bytes("0123456789")}, nil
+		}, web.Route{Access: web.Public(), ID: "report"})
 		r.Get("/long", func(context.Context, nothing) (string, error) { return strings.Repeat("a", 2000), nil }, web.Route{Access: web.Public(), ID: "long"})
 		r.Get("/stream", func(context.Context, nothing) (web.Stream, error) {
-			return web.Stream{Name: "a.zip", Write: func(w io.Writer) error { _, err := io.WriteString(w, "zip"); return err }}, nil
+			return web.Stream{Name: "a.zip", Write: func(w io.Writer) error { streams++; _, err := io.WriteString(w, "zip"); return err }}, nil
 		}, web.Route{Access: web.Public(), ID: "stream"})
 	})
 	check := func(got result, status int, body, header, value string) {
@@ -332,13 +342,20 @@ func TestOutput(t *testing.T) {
 	if content, _ := io.ReadAll(zip); len(content) != 2002 {
 		t.Error(len(content))
 	}
+	if got := call(s, "GET", "/api/long", "", "Accept-Encoding", "gzip;q=0"); got.Body.Len() != 2002 {
+		t.Error("the client refuses gzip")
+	}
+	check(call(s, "POST", "/api/report", ""), 201, "0123456789", "Content-Type", "text/plain; charset=utf-8")
+	check(call(s, "POST", "/api/report", "", "Range", "bytes=2-4"), 206, "234", "", "")
+	streams = 0
+	check(call(s, "HEAD", "/api/stream", ""), 200, "", "Content-Type", "application/zip")
+	if streams != 0 {
+		t.Error("HEAD writes the stream")
+	}
 }
 
 func TestErrors(t *testing.T) {
-	var logs bytes.Buffer
-	old := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-	defer slog.SetDefault(old)
+	logs := captureLogs(t, slog.LevelInfo)
 	full := apperr.New(apperr.KindConflict, "album_full", "the album is full")
 	s := serve(t, web.Config{}, func(r *web.Router) {
 		for path, h := range map[string]func(ctx context.Context) error{
@@ -409,9 +426,76 @@ func TestTrustedProxy(t *testing.T) {
 	}
 }
 
+func TestTheHostOfATrustedProxy(t *testing.T) {
+	logs := captureLogs(t, slog.LevelInfo)
+	s := serve(t, web.Config{}, func(r *web.Router) { r.Post("/", ok, web.Route{Access: web.Public(), ID: "x"}) })
+	send := func(peer string) int {
+		r := httptest.NewRequest("POST", "http://internal:8080/api/", nil)
+		r.RemoteAddr = peer
+		r.Header.Set("Origin", "https://todo.example.com")
+		r.Header.Set("X-Forwarded-Host", "evil.example, todo.example.com")
+		r.Header.Set("X-Forwarded-Proto", "https")
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		return w.Code
+	}
+	if trusted, other, again := send("127.0.0.1:1"), send("172.18.0.2:1"), send("172.18.0.2:1"); trusted != 204 || other != 403 || again != 403 {
+		t.Error(trusted, other, again)
+	}
+	const want = "X-Forwarded-Proto from 172.18.0.2 is ignored. If this is your proxy, set WEB_TRUSTED_PROXIES"
+	if strings.Count(logs.String(), want) != 1 {
+		t.Errorf("want one warning:\n%s", logs)
+	}
+}
+
+func captureLogs(t *testing.T, level slog.Level) *bytes.Buffer {
+	var logs bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: level})))
+	t.Cleanup(func() { slog.SetDefault(old) })
+	return &logs
+}
+
+func TestNoLogLineHasThePath(t *testing.T) {
+	const token = "secret-token"
+	type byToken struct {
+		Token string `path:"token"`
+	}
+	logs := captureLogs(t, slog.LevelDebug)
+	s := serve(t, web.Config{}, func(r *web.Router) {
+		public := web.Route{Access: web.Public(), ID: "a"}
+		r.Get("/links/{token}", func(context.Context, byToken) (string, error) { return "", errors.New("no table") }, public)
+		public.ID = "b"
+		r.Get("/streams/{token}", func(context.Context, byToken) (web.Stream, error) {
+			return web.Stream{Write: func(io.Writer) error { return errors.New("no disk") }}, nil
+		}, public)
+		r.Handle("GET /s/{token}", http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("broken") }), web.Route{Access: web.Public()})
+	})
+	for _, path := range []string{"/api/links/", "/api/streams/", "/s/", "/unknown/"} {
+		func() {
+			defer func() { _ = recover() }() // a stream that fails ends the connection
+			call(s, "GET", path+token, "")
+		}()
+	}
+	for _, want := range []string{
+		`level=ERROR msg="request failed" method=GET route=/api/links/{token} error="no table"`,
+		`level=ERROR msg="stream failed" route=/api/streams/{token} error="no disk"`,
+		`level=ERROR msg="request failed" method=GET route=/s/{token} error="panic: broken`,
+		`level=DEBUG msg=request method=GET route=/api/links/{token} status=500`,
+		`level=DEBUG msg=request method=GET status=404`,
+	} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("no line %s", want)
+		}
+	}
+	if strings.Contains(logs.String(), token) {
+		t.Errorf("the log has the token:\n%s", logs)
+	}
+}
+
 func TestAPageOfADifferentSite(t *testing.T) {
 	const site, lan, evil = "https://app.example.com", "http://todo.lan:8080", "https://evil.example"
-	s := serve(t, web.Config{Origins: []string{site, lan}}, func(r *web.Router) {
+	s := serve(t, web.Config{Origins: []string{"https://App.example.com:443", lan}}, func(r *web.Router) {
 		r.Get("/", ok, web.Route{Access: web.SignedIn(), ID: "read"})
 		r.Post("/", ok, web.Route{Access: web.Public(), ID: "write"})
 	})
@@ -494,7 +578,8 @@ func TestRateLimit(t *testing.T) {
 }
 
 func TestWebApp(t *testing.T) {
-	files := fstest.MapFS{"index.html": {Data: []byte("page")}, "_app/immutable/a.js": {Data: []byte("script")}, "_app/immutable/a.js.br": {Data: []byte("small")}}
+	const script = "/_app/immutable/a.js"
+	files := fstest.MapFS{"index.html": {Data: []byte("page")}, script[1:]: {Data: []byte("script")}, script[1:] + ".br": {Data: []byte("small")}}
 	s := serve(t, web.Config{}, func(r *web.Router) { r.WebApp(files) })
 	html := []string{"Accept", "text/html,*/*"}
 	for _, test := range []struct {
@@ -504,12 +589,22 @@ func TestWebApp(t *testing.T) {
 	}{
 		{"/", "text/html", "", 200, "page", "no-cache"},
 		{"/albums/5", "text/html", "", 200, "page", "no-cache"},
-		{"/_app/immutable/a.js", "*/*", "", 200, "script", "public, max-age=31536000, immutable"},
-		{"/_app/immutable/a.js", "*/*", "gzip, br", 200, "small", "public, max-age=31536000, immutable"},
+		{"/", "", "", 200, "page", "no-cache"},
+		{"/login", "*/*", "", 200, "page", "no-cache"},
+		{"/login", "application/json", "", 404, "", ""},
+		{"/login", "text/html;q=0, */*", "", 404, "", ""},
+		{script, "*/*", "", 200, "script", "public, max-age=31536000, immutable"},
+		{script, "*/*", "gzip, br", 200, "small", "public, max-age=31536000, immutable"},
+		{script, "*/*", "gzip, br;q=0", 200, "script", "public, max-age=31536000, immutable"},
 		{"/_app/old.js", "*/*", "", 404, "", ""},
+		{"/files/plan.v2", "text/html", "", 200, "page", "no-cache"},
 		{"/api/none", "text/html", "", 404, "", ""},
 	} {
-		got := call(s, "GET", test.path, "", "Accept", test.accept, "Accept-Encoding", test.encoding)
+		header := []string{"Accept-Encoding", test.encoding}
+		if test.accept != "" {
+			header = append(header, "Accept", test.accept)
+		}
+		got := call(s, "GET", test.path, "", header...)
 		if got.Code != test.status || test.body != "" && (got.Body.String() != test.body || got.Header().Get("Cache-Control") != test.cache) {
 			t.Errorf("%+v: %d %s %v", test, got.Code, got.Body, got.Header())
 		}
@@ -560,11 +655,11 @@ func (albums) list(context.Context, struct{ User person }) ([]Role, error) { ret
 func TestTheDocumentShowsTheRule(t *testing.T) {
 	s := serve(t, web.Config{}, func(r *web.Router) {
 		r.Get("/albums", albums{}.list, web.Route{Access: web.Needs(Viewer)})
-		r.Get("/public", ok, web.Route{Access: web.Public()})
+		r.Get("/public/{$}", ok, web.Route{Access: web.Public()})
 	})
 	document := compact(t, call(s, "GET", "/api/openapi.json", "").Body.Bytes())
 	for _, want := range []string{
-		`"operationId":"albumsList"`, `"security":[{"bearer":[]}]`, `"x-permission":"viewer"`,
+		`"operationId":"albumsList"`, `"/api/public/":{`, `"security":[{"bearer":[]}]`, `"x-permission":"viewer"`,
 		`"security":[]`, `"Role":{"enum":["viewer","editor"],"type":"string"}`, `"items":{"$ref":"#/components/schemas/Role"}`,
 	} {
 		if !strings.Contains(document, want) {
@@ -599,12 +694,18 @@ func TestStartupErrors(t *testing.T) {
 		`GET /x: the handler has no name. Set ID in web.Route, or use a method`: func(r *web.Router) {
 			r.Get("/x", func(context.Context, nothing) (int, error) { return 0, nil }, web.Route{Access: web.Public()})
 		},
-		`the web application has no index.html. Build it before the server`: func(r *web.Router) { r.WebApp(fstest.MapFS{}) },
 	} {
 		_, err := newServer(web.Config{}, &clock.Clock{}, people{}, register)
 		if err == nil || err.Error() != want {
 			t.Errorf("got  %v\nwant %s", err, want)
 		}
+	}
+	noFiles, err := newServer(web.Config{}, &clock.Clock{}, routes(func(r *web.Router) { r.WebApp(fstest.MapFS{}) }))
+	if err != nil {
+		t.Fatal("a command needs the files: ", err)
+	}
+	if err := noFiles.Start(t.Context()); err == nil || err.Error() != "the web application has no index.html. Build it before the server" {
+		t.Error(err)
 	}
 	if _, err := newServer(web.Config{}, &clock.Clock{}, routes(func(r *web.Router) { r.Get("/x", ok, web.Route{Access: web.SignedIn()}) })); err == nil || err.Error() != "GET /x: the route needs a user, and no component calls SignIn in RegisterInputs" {
 		t.Error(err)
@@ -650,12 +751,9 @@ func TestABackgroundProcessHasOnlyHealth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server, _ := app.Find[interface {
-		http.Handler
-		app.Part
-	}](a)
+	background, _ := app.Find[server](a)
 	for path, status := range map[string]int{"/api/": 404, "/livez": 200, "/readyz": 503} {
-		if got := call(server, "GET", path, ""); got.Code != status {
+		if got := call(background, "GET", path, ""); got.Code != status {
 			t.Errorf("%s: %d", path, got.Code)
 		}
 	}
