@@ -63,6 +63,8 @@ type Handler struct {
 type Schedule struct {
 	Handler
 	Times func(ctx context.Context) (string, error)
+	// AtStart also makes a run due when a process starts.
+	AtStart bool
 }
 
 // Next is the first time of a cron expression after t.
@@ -245,7 +247,17 @@ func (h *Handlers) AddSchedule(times string, fn func(context.Context) error, o O
 
 func (h *Handlers) AddScheduleFunc(times func(context.Context) (string, error), fn func(context.Context) error, o Options) {
 	run := func(ctx context.Context, _ []byte) error { return fn(ctx) }
-	h.Schedules = append(h.Schedules, Schedule{h.handler(funcname.Of(fn), o, defaultScheduleAttempts, run), times})
+	h.Schedules = append(h.Schedules, Schedule{Handler: h.handler(funcname.Of(fn), o, defaultScheduleAttempts, run), Times: times})
+}
+
+// AddEvery binds a method that runs at the start, and then after each interval.
+func (h *Handlers) AddEvery(interval time.Duration, fn func(context.Context) error, o Options) {
+	if interval < time.Second || interval%time.Second != 0 {
+		h.errs = append(h.errs, fmt.Errorf("%s: Every needs whole seconds, got %s", funcname.Of(fn), interval))
+		return
+	}
+	h.AddSchedule("@every "+interval.String(), fn, o)
+	h.Schedules[len(h.Schedules)-1].AtStart = true
 }
 
 // AddTask binds a method that runs while the application runs.

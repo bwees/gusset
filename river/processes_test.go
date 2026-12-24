@@ -44,6 +44,7 @@ func (m *member) RegisterHandlers(h *gusset.Handlers) {
 	h.Job(m.count, gusset.HandlerOptions{WritesOnce: true, Workers: 2})
 	h.EventEverywhere(m.changed)
 	h.Schedule("@every 1s", m.tick)
+	h.Every(time.Hour, m.sweep)
 	h.Run(m.watch)
 	h.Run(m.each, gusset.RunOptions{EachProcess: true})
 }
@@ -65,7 +66,8 @@ func (m *member) count(ctx context.Context, j count) error {
 func (m *member) changed(ctx context.Context, _ changed) error {
 	return m.write(ctx, "heard %s", m.name)
 }
-func (m *member) tick(ctx context.Context) error { return m.write(ctx, "tick %s", m.name) }
+func (m *member) tick(ctx context.Context) error  { return m.write(ctx, "tick %s", m.name) }
+func (m *member) sweep(ctx context.Context) error { return m.write(ctx, "sweep") }
 
 func (m *member) watch(ctx context.Context) error {
 	if err := m.write(ctx, "watch %s", m.name); err != nil {
@@ -223,6 +225,12 @@ func TestOneProcessStartsEachRun(t *testing.T) {
 	if n := r.written("heard %"); n != 3 {
 		t.Errorf("%d handlers heard the event, want 3", n)
 	}
+	sweeps := r.written("sweep")
+	if sweeps < 1 || sweeps > 3 {
+		t.Errorf("Every ran %d times at the start of 3 processes", sweeps)
+	}
+	spawn(t, path, "p3", "")
+	eventually(t, "one run at the start of a later process", 5*time.Second, func() bool { return r.written("sweep") == sweeps+1 })
 }
 
 func TestALongTaskStartsAgainAfterALostConnection(t *testing.T) {

@@ -92,6 +92,7 @@ func New[C any](t testing.TB, build func(C) gusset.App, options ...Options[C]) *
 	if err := a.app.Start(testlog.With(context.Background(), testlog.Output(t))); err != nil {
 		t.Fatal(err)
 	}
+	a.startDue() // the work of h.Every, so that the first Settle waits for it
 	t.Cleanup(func() {
 		t.Helper()
 		if !t.Failed() {

@@ -108,6 +108,11 @@ func (h *Handlers) Schedule(times string, fn func(context.Context) error, option
 	h.queue.Handlers.AddSchedule(times, fn, jobs.Options(first(options)))
 }
 
+// Every runs fn at the start of the application, and then after each interval of whole seconds.
+func (h *Handlers) Every(interval time.Duration, fn func(context.Context) error, options ...HandlerOptions) {
+	h.queue.Handlers.AddEvery(interval, fn, jobs.Options(first(options)))
+}
+
 // ScheduleFunc is Schedule with an expression that can change while the application runs. gusset calls times each second. An
 // empty expression pauses the schedule.
 func (h *Handlers) ScheduleFunc(times func(context.Context) (string, error), fn func(context.Context) error, options ...HandlerOptions) {

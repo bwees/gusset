@@ -25,7 +25,7 @@ func TestTheAssigneeGetsAMailAfterTwoFailures(t *testing.T) {
 
 Never call `time.Sleep`. `Settle` waits for jobs, `EventEverywhere` handlers and live events. The `Event` handlers need no wait, because they run inside `Publish`.
 
-`Settle` does not wait for a [long task](schedules.md#run-a-loop). Put the work for one message in its own method, and test that method.
+The first `Settle` also waits for the run that [`Every`](schedules.md#repeat-after-an-interval) makes at the start. `Settle` does not wait for a [long task](schedules.md#run-a-loop). Put the work for one message in its own method, and test that method.
 
 ## Send a job or an event directly
 

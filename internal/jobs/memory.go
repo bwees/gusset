@@ -163,7 +163,11 @@ func (m *Memory) StartDue(ctx context.Context) error {
 func (m *Memory) look(s Schedule, times string) (err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	now, p := m.clock.Now(), m.plans[s.Name]
+	now := m.clock.Now()
+	p, planned := m.plans[s.Name]
+	if !planned && s.AtStart {
+		p = plan{times: times, next: now}
+	}
 	switch {
 	case times == "":
 		p = plan{}
