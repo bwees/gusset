@@ -78,7 +78,7 @@ Pages: [Routes](../guide/routes.md), [Input](../guide/input.md), [Output](../gui
 - Pages of other origins cannot use the API. `WEB_ORIGINS` lists the exceptions, and it is the only setting for CORS. *You decided that CORS is in the first version.*
 - A route can have a rate limit for each client address, with the option `RateLimit`. *You decided this.* There is no limit for the complete server, because a proxy does this better.
 - The limits are in memory. With three web processes, a client can thus send three times as many requests.
-- Two new libraries: `jub0bs/cors` for CORS and `golang.org/x/time/rate` for the limits. gzip and the static files use the standard library.
+- Two libraries: `jub0bs/cors` for CORS and `golang.org/x/time/rate` for the limits. gzip and the static files use the standard library.
 
 ## Error codes
 
@@ -91,7 +91,9 @@ Page: [Error codes](../reference/errors.md).
 
 Pages: [Sign-in](../guide/sign-in.md), [Example: passwords and sessions](../guide/passwords-and-sessions.md).
 
-- gusset has only a hook: your function says who sends a request. Users, passwords, sessions and API keys are code of your application. *You decided this.*
+- gusset has a hook: your function says who sends a request. Users, sessions and API keys are code of your application. *You decided this.*
+- The package `gusset/secret` has the hash of a password, the hash of a token and a limit for wrong attempts. They are the same in each application, and an error in them is a security problem. *You decided this.*
+- After too many wrong attempts, the answer is a 429, and not a longer wait. 100 attempts at the same moment all wait the same time, so a wait stops only a polite attacker.
 - gusset has three access rules: `web.Public`, `web.SignedIn` and `web.Needs`. There is no rule for administrators, because "administrator" is a permission of your application.
 - The todo application shows one complete sign-in with passwords and sessions, in about 350 lines. The template has the same code. Change it as you like.
 
@@ -187,7 +189,7 @@ Pages: [Go packages](packages.md), [Versions and release](releases.md).
 - The rule for its contents: gusset has what almost each web application needs, and nothing that is different in each application.
 - The database is not in gusset. The application selects its library for queries and migrations. *Your idea.*
 - `database/sql` is the one thing that gusset and your database library share.
-- Sign-in is not in gusset. *You decided this.*
+- The users and the sign-in are not in gusset. The small parts of a sign-in that are the same everywhere are. *You decided this.*
 - One repository, one Go module, one version, MIT license. *You approved this.*
 - The repository stays private until the todo application works with the real packages.
 - Versions start at `0.1.0`. Version `1.0.0` comes after two of your applications run with gusset for one month.

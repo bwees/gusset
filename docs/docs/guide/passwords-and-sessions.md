@@ -5,7 +5,7 @@ description: The complete sign-in of the todo application, with passwords, sessi
 
 # Example: passwords and sessions
 
-gusset has only a [hook for the sign-in](sign-in.md). The rest is your code. The todo application has a complete sign-in in about 350 lines, and the template has the same code. It follows the rules of [OWASP](https://cheatsheetseries.owasp.org/). Copy it, and change what is different in your application.
+gusset has a [hook for the sign-in](sign-in.md), and the package `gusset/secret` for passwords and tokens. The rest is your code. The todo application has a complete sign-in in about 350 lines, and the template has the same code. It follows the rules of [OWASP](https://cheatsheetseries.owasp.org/). Copy it, and change what is different in your application.
 
 ## Follow a sign-in
 
@@ -32,18 +32,24 @@ type Session struct {
 
 ```go title="services/auth.go"
 func (s *AuthService) Login(ctx context.Context, in Login) (gusset.Secret, error) {
+	if err := s.attempts.Take(in.Email); err != nil {
+		return "", err
+	}
 	user, err := s.users.ByEmail(ctx, in.Email)
 	if errors.Is(err, apperr.ErrNotFound) {
-		user = &schema.User{PasswordHash: noUser} // an unknown account needs the same time as a wrong password
+		user = &schema.User{} // CheckPassword needs the same time without a hash
 	} else if err != nil {
 		return "", err
 	}
-	if match, err := argon2id.ComparePasswordAndHash(in.Password, user.PasswordHash); err != nil || !match {
-		return "", errors.Join(err, ErrWrongCredentials)
+	if !secret.CheckPassword(in.Password, user.PasswordHash) {
+		return "", ErrWrongCredentials
 	}
+	s.attempts.Forget(in.Email)
 	return s.StartSession(ctx, user.ID)
 }
 ```
+
+An error in one of these lines is a security problem, so they use the package `secret`. The next section explains it.
 
 `StartSession` makes a random token, stores its hash, and returns the token. The controller puts the token into a [cookie](output.md#set-a-cookie-or-a-header) for browsers, and into the body for other clients.
 
@@ -51,7 +57,7 @@ With each later request, the client sends the token. The hook gives it to `Curre
 
 ```go title="services/auth.go"
 func (s *AuthService) Current(ctx context.Context, token string) (CurrentUser, error) {
-	session, err := s.sessions.ByTokenHash(ctx, hashToken(token), s.clock.Now().Add(-SessionLifetime))
+	session, err := s.sessions.ByTokenHash(ctx, secret.HashToken(token), s.clock.Now().Add(-SessionLifetime))
 	if errors.Is(err, apperr.ErrNotFound) {
 		err = apperr.Unauthorized("sign in first")
 	}
@@ -61,6 +67,37 @@ func (s *AuthService) Current(ctx context.Context, token string) (CurrentUser, e
 	return CurrentUser{ID: session.UserID, Name: session.User.Name, Role: session.User.Role, SessionID: session.ID}, nil
 }
 ```
+
+## Check a password
+
+`secret.HashPassword` uses Argon2id with the values of OWASP. A hash needs about 20 ms and 19 MB, so at most one for each CPU runs at the same time.
+
+`secret.CheckPassword` compares a password with a hash. For an empty hash, it needs the same time and returns `false`. An attacker thus cannot find out who has an account. A damaged hash never matches, and writes an `error` line.
+
+It also knows the hashes of bcrypt, so the users of an older application keep their passwords. After a correct password, replace an old hash:
+
+```go
+if secret.IsOldPassword(user.PasswordHash) {
+	err = s.users.SetPassword(ctx, user.ID, secret.HashPassword(in.Password))
+}
+```
+
+### Limit wrong passwords
+
+A [rate limit](routes.md#limit-the-requests) stops one address. `secret.Attempts` also stops an attacker with many addresses, who tries the passwords of one account:
+
+```go
+attempts := secret.NewAttempts[string](clock, 20, 10*time.Minute)
+```
+
+- `Take` counts an attempt for the key, here the e-mail address. Call it before the check. If you call it later, 100 requests at the same moment get 100 attempts.
+- `Forget` removes the count after a correct password.
+- After 20 attempts, `Take` returns an error with the status 429 and the header `Retry-After`. One attempt becomes free every 30 seconds.
+- The count is in the memory of the process, as for a rate limit.
+
+:::warning
+An attacker can use this limit to stop the sign-in of Ann. If this is a problem, use a struct with the e-mail address and the [address of the client](middleware.md#add-an-input-type) as the key.
+:::
 
 ## Find each part
 
@@ -87,10 +124,10 @@ The queries are in `repositories/`:
 
 These points are easy to forget when you write your own:
 
-- **Store only a hash of the token.** A backup then has no usable token. For a random token, SHA-256 is sufficient.
-- **Hash passwords with Argon2id.** A hash needs about 20 ms and 20 MB. Limit how many run at the same time.
-- **Check a password also for an unknown account.** The response then needs the same time, and an attacker cannot find accounts.
-- **Limit wrong passwords.** The example limits each address with a [rate limit](routes.md#limit-the-requests). It has no limit for each account.
+- **Make a token with `rand.Text()`** of the standard library. It has 130 random bits.
+- **Store only a hash of the token.** A backup then has no usable token. For a random token, `secret.HashToken` is sufficient. It is SHA-256, and thus not for a password.
+- **[Check a password](#check-a-password) also for an unknown account.**
+- **[Limit wrong passwords](#limit-wrong-passwords)** for each address and for each account.
 - **Protect the cookie.** It has `HttpOnly` and `SameSite=Lax`, and `Secure` on HTTPS. [`web.NewCookie`](output.md#set-a-cookie-or-a-header) does this.
 - **End the sessions** of a user after a new password.
 

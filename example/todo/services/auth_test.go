@@ -10,6 +10,7 @@ import (
 	"github.com/bwees/gusset/example/todo/schema"
 	"github.com/bwees/gusset/example/todo/services"
 	"github.com/bwees/gusset/example/todo/todotest"
+	"github.com/bwees/gusset/secret"
 )
 
 const password = "correct horse"
@@ -38,6 +39,19 @@ func TestTooManyWrongPasswords(t *testing.T) {
 
 	a.Advance(time.Minute)
 	eve.Fails("wrong_credentials", "POST", "/auth/login", wrong)
+}
+
+func TestManyAddressesTryOneAccount(t *testing.T) {
+	a := todotest.New(t)
+	ann, bob := a.User(schema.User{PasswordHash: secret.HashPassword(password)}), a.User(schema.User{PasswordHash: secret.HashPassword(password)})
+	for range 20 {
+		a.Visitor().Fails("wrong_credentials", "POST", "/auth/login", services.Login{Email: ann.Email, Password: "a wrong password"})
+	}
+	correct := services.Login{Email: ann.Email, Password: password}
+	a.Visitor().Fails("too_many_requests", "POST", "/auth/login", correct)
+	a.Visitor().Post[controllers.LoginResponse]("/auth/login", services.Login{Email: bob.Email, Password: password})
+	a.Advance(30 * time.Second)
+	a.Visitor().Post[controllers.LoginResponse]("/auth/login", correct)
 }
 
 func TestResetPassword(t *testing.T) {

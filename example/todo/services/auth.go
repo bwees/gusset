@@ -3,9 +3,7 @@ package services
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"errors"
 	"strings"
 	"time"
@@ -16,27 +14,21 @@ import (
 	"github.com/bwees/gusset/example/todo/permission"
 	"github.com/bwees/gusset/example/todo/repositories"
 	"github.com/bwees/gusset/example/todo/schema"
-
-	"github.com/alexedwards/argon2id"
+	"github.com/bwees/gusset/secret"
 )
 
-// SessionLifetime is the time after which a user must sign in again.
-const SessionLifetime = 90 * 24 * time.Hour
+const (
+	// SessionLifetime is the time after which a user must sign in again.
+	SessionLifetime = 90 * 24 * time.Hour
+
+	loginAttempts = 20
+	attemptTime   = 10 * time.Minute
+)
 
 var (
 	ErrSetupDone        = apperr.New(apperr.KindConflict, "setup_done", "the first administrator exists already")
 	ErrWrongCredentials = apperr.New(apperr.KindUnauthorized, "wrong_credentials", "the e-mail address or the password is wrong")
-
-	hashing = &argon2id.Params{Memory: 19 * 1024, Iterations: 2, Parallelism: 1, SaltLength: 16, KeyLength: 32} // OWASP
-	noUser  = must(argon2id.CreateHash(rand.Text(), hashing))
 )
-
-func must(hash string, err error) string {
-	if err != nil {
-		panic(err)
-	}
-	return hash
-}
 
 // CurrentUser is the signed-in user. A route gets it when its input has a field of this type.
 type CurrentUser struct {
@@ -64,10 +56,11 @@ type AuthService struct {
 	clock    *gusset.Clock
 	users    *repositories.UserRepository
 	sessions *repositories.SessionRepository
+	attempts *secret.Attempts[string] // by e-mail address
 }
 
 func NewAuthService(db *sql.DB, events *gusset.Events, clock *gusset.Clock, users *repositories.UserRepository, sessions *repositories.SessionRepository) *AuthService {
-	return &AuthService{db: db, events: events, clock: clock, users: users, sessions: sessions}
+	return &AuthService{db: db, events: events, clock: clock, users: users, sessions: sessions, attempts: secret.NewAttempts[string](clock, loginAttempts, attemptTime)}
 }
 
 type SignUp struct {
@@ -78,11 +71,7 @@ type SignUp struct {
 
 // SignUpAdmin makes the first user. After that, it refuses each call.
 func (s *AuthService) SignUpAdmin(ctx context.Context, in SignUp) (*schema.User, error) {
-	hash, err := argon2id.CreateHash(in.Password, hashing)
-	if err != nil {
-		return nil, err
-	}
-	admin := &schema.User{Name: in.Name, Email: in.Email, PasswordHash: hash, Role: schema.RoleAdmin}
+	admin := &schema.User{Name: in.Name, Email: in.Email, PasswordHash: secret.HashPassword(in.Password), Role: schema.RoleAdmin}
 	return admin, gusset.Tx(ctx, s.db, func(ctx context.Context) error {
 		if exists, err := s.users.Exists(ctx); err != nil {
 			return err
@@ -94,39 +83,37 @@ func (s *AuthService) SignUpAdmin(ctx context.Context, in SignUp) (*schema.User,
 }
 
 type Login struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
+	Email    string `json:"email" maxLength:"320"`
+	Password string `json:"password" maxLength:"1000"`
 }
 
 // Login returns the token of a new session.
 func (s *AuthService) Login(ctx context.Context, in Login) (gusset.Secret, error) {
+	if err := s.attempts.Take(in.Email); err != nil {
+		return "", err
+	}
 	user, err := s.users.ByEmail(ctx, in.Email)
 	if errors.Is(err, apperr.ErrNotFound) {
-		user = &schema.User{PasswordHash: noUser} // an unknown account needs the same time as a wrong password
+		user = &schema.User{} // CheckPassword needs the same time without a hash
 	} else if err != nil {
 		return "", err
 	}
-	if match, err := argon2id.ComparePasswordAndHash(in.Password, user.PasswordHash); err != nil || !match {
-		return "", errors.Join(err, ErrWrongCredentials)
+	if !secret.CheckPassword(in.Password, user.PasswordHash) {
+		return "", ErrWrongCredentials
 	}
+	s.attempts.Forget(in.Email)
 	return s.StartSession(ctx, user.ID)
 }
 
 // StartSession signs the user in. Each way to sign in ends here.
 func (s *AuthService) StartSession(ctx context.Context, user schema.UserID) (gusset.Secret, error) {
 	token := rand.Text()
-	return gusset.Secret(token), s.sessions.Create(ctx, &schema.Session{UserID: user, TokenHash: hashToken(token)})
-}
-
-// The database has only the hash, so that a backup has no usable token.
-func hashToken(token string) string {
-	sum := sha256.Sum256([]byte(token))
-	return hex.EncodeToString(sum[:])
+	return gusset.Secret(token), s.sessions.Create(ctx, &schema.Session{UserID: user, TokenHash: secret.HashToken(token)})
 }
 
 // Current finds the user of a token. It reads the user each time, so a change of the role has an effect immediately.
 func (s *AuthService) Current(ctx context.Context, token string) (CurrentUser, error) {
-	session, err := s.sessions.ByTokenHash(ctx, hashToken(token), s.clock.Now().Add(-SessionLifetime))
+	session, err := s.sessions.ByTokenHash(ctx, secret.HashToken(token), s.clock.Now().Add(-SessionLifetime))
 	if errors.Is(err, apperr.ErrNotFound) {
 		err = apperr.Unauthorized("sign in first")
 	}
@@ -155,18 +142,15 @@ func (s *AuthService) ChangePassword(ctx context.Context, in ChangePassword) (gu
 	if err != nil {
 		return gusset.None{}, err
 	}
-	if match, err := argon2id.ComparePasswordAndHash(in.Current, user.PasswordHash); err != nil || !match {
-		return gusset.None{}, errors.Join(err, ErrWrongCredentials)
+	if !secret.CheckPassword(in.Current, user.PasswordHash) {
+		return gusset.None{}, ErrWrongCredentials
 	}
 	return gusset.None{}, s.setPassword(ctx, user.ID, in.New, false)
 }
 
 // setPassword ends all sessions of the user, unless keep is true.
 func (s *AuthService) setPassword(ctx context.Context, user schema.UserID, password string, keep bool) error {
-	hash, err := argon2id.CreateHash(password, hashing)
-	if err != nil {
-		return err
-	}
+	hash := secret.HashPassword(password) // before the transaction, because it is slow
 	return gusset.Tx(ctx, s.db, func(ctx context.Context) error {
 		if err := s.users.SetPassword(ctx, user, hash); err != nil || keep {
 			return err

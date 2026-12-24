@@ -25,7 +25,7 @@ An application sees few packages. Behind them, each difficult problem has one in
 your application
    │ uses
    ▼
-gusset      web      river      broadcast      gussettest      apperr      patch
+gusset      web      river      broadcast      secret      gussettest      apperr      patch
    │         │         │            │              │
    ▼         ▼         ▼            ▼              ▼
 app   config   command   jobs   events   tx   input   schema   socketio   metrics   logs
@@ -48,6 +48,7 @@ An arrow goes only down. No internal package imports a public one, except `apper
 | `socketio` | The protocol of Socket.IO, the rooms and the slow clients |
 | `pgbroadcast` | `LISTEN` and `NOTIFY`, with large messages and a lost connection |
 | `metrics`, `logs` | Prometheus, and the form of a log line |
+| `limit` | How many actions each key has in a time, for `web.RateLimit` and `secret.Attempts` |
 
 The packages `clock`, `requestid`, `process`, `funcname`, `safe`, `tap`, `pgdirect` and `testlog` are very small.
 

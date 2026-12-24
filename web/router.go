@@ -240,7 +240,7 @@ type routeHandler struct {
 	shape    *input.Shape
 	statuses []int
 	inputs   *Inputs
-	limiter  *limiter
+	limiter  limiter
 }
 
 func (h *routeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -265,7 +265,7 @@ type plainHandler struct {
 	route   Route
 	handler http.Handler
 	inputs  *Inputs
-	limiter *limiter
+	limiter limiter
 }
 
 func (h *plainHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {

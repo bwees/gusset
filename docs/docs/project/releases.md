@@ -13,7 +13,8 @@ This page is for a person who builds gusset. [Go packages](packages.md) lists th
 |---|---|
 | Components, layers, start and stop | The names and the rules of your layers |
 | Routes, OpenAPI, the static web application | |
-| The hook for sign-in, and access rules | Users, passwords, sessions, API keys, roles |
+| The hook for sign-in, and access rules | Users, sessions, API keys, roles |
+| The hash of a password and of a token, a limit for wrong attempts | |
 | Events, jobs, schedules, long tasks | |
 | Live events with Socket.IO | A copy of the data for offline clients: see [Sync](sync.md) |
 | The time for `Migrate`, and a transaction in `ctx` | The connection, queries, migrations, IDs, backups: see [Database](../guide/database.md) |
