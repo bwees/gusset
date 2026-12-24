@@ -7,6 +7,7 @@ const repository = "https://github.com/bwees/gusset";
 const config: Config = {
   title: "gusset",
   tagline: "A Go application framework",
+  favicon: "img/logo.svg",
   url: "https://bwees.github.io",
   baseUrl: "/",
   onBrokenLinks: "throw",
@@ -24,7 +25,8 @@ const config: Config = {
     ],
   ],
   themeConfig: {
-    navbar: { title: "gusset", items: [{ href: repository, label: "GitHub", position: "right" }] },
+    colorMode: { respectPrefersColorScheme: true },
+    navbar: { title: "gusset", logo: { src: "img/logo.svg" }, items: [{ href: repository, label: "GitHub", position: "right" }] },
     prism: { theme: themes.github, darkTheme: themes.dracula, additionalLanguages: ["go", "bash", "sql", "json"] },
   } satisfies Preset.ThemeConfig,
 };

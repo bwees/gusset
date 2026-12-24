@@ -1,3 +1,5 @@
+<img src="website/static/img/logo.svg" alt="" width="96">
+
 # gusset
 
 A Go framework for web servers with background work. An application is a list of constructors, and gusset does the rest: routes with validation and OpenAPI, events, jobs, schedules, live events, commands, logs, metrics and a test kit.
