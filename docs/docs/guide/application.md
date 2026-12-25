@@ -164,11 +164,13 @@ An error of `Migrate` or `OnStart` stops the startup. gusset then stops all comp
 
 A **module** is a named list of components. The todo application is one module. A large application can have one module for each feature. All modules share the rules of the application.
 
-gusset has three modules of its own, and you add only the ones that you need:
+gusset has modules of its own, and you add only the ones that you need:
 
 - `web.Module` is the web server.
 - `river.Module` [keeps jobs in your database](background-work.md#keep-jobs-after-a-restart).
 - `broadcast.Postgres` [connects many processes](processes.md#send-messages-between-processes).
+- `session.Module` has the rules of a [session](sessions.md).
+- `uploads.Module` receives large files [in parts](uploads.md).
 
 gusset never looks at your folders. The todo application has one folder for each layer:
 

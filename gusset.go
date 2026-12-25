@@ -1,5 +1,6 @@
 // Package gusset builds an application from the constructors of its components, and runs it: HTTP routes, events, jobs,
-// schedules and commands. The documentation is in the folder docs/docs of this module.
+// schedules and commands. The documentation is in the folder docs/docs of this module. An AI agent starts with the page
+// docs/docs/guide/agents.md there: it has the rules, one complete feature and a list of the pages.
 package gusset
 
 import (

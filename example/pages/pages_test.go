@@ -12,6 +12,7 @@ import (
 
 const (
 	docs     = "../../docs/docs"
+	builders = "../../contributing" // the pages for the work on gusset
 	tutorial = "getting-started.md"
 	gap      = "// ..."
 )
@@ -19,21 +20,36 @@ const (
 var (
 	block = regexp.MustCompile("(?ms)^```go([^\n]*)\n(.*?)^```")
 	name  = regexp.MustCompile(`(title|source)="([^"]+)"`)
+	link  = regexp.MustCompile(`\]\(([^):#\s]+)(?:#[^)]*)?\)`) // to a file, and not to an address
 )
+
+// pages calls visit for each page below the paths.
+func pages(t *testing.T, visit func(path, page string), below ...string) {
+	t.Helper()
+	for _, start := range below {
+		err := filepath.WalkDir(start, func(path string, _ os.DirEntry, err error) error {
+			if err != nil || filepath.Ext(path) != ".md" {
+				return err
+			}
+			page, err := os.ReadFile(path)
+			visit(path, string(page))
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
 
 // TestTheCodeOfThePages compares each Go block that has a file name with this file. A title is a file of the example
 // application, and a source is a file of this folder. A block can leave lines out. Each other block must be correct Go.
 func TestTheCodeOfThePages(t *testing.T) {
 	blocks := 0
-	err := filepath.WalkDir(docs, func(path string, _ os.DirEntry, err error) error {
-		if err != nil || filepath.Ext(path) != ".md" {
-			return err
-		}
-		page, err := os.ReadFile(path)
-		for _, at := range block.FindAllSubmatchIndex(page, -1) {
+	pages(t, func(path, page string) {
+		for _, at := range block.FindAllStringSubmatchIndex(page, -1) {
 			blocks++
-			line := 1 + strings.Count(string(page[:at[0]]), "\n")
-			code, file := string(page[at[4]:at[5]]), name.FindSubmatch(page[at[2]:at[3]])
+			line := 1 + strings.Count(page[:at[0]], "\n")
+			code, file := page[at[4]:at[5]], name.FindStringSubmatch(page[at[2]:at[3]])
 			if file == nil {
 				if !parses(code) {
 					t.Errorf("%s:%d is not correct Go", path, line)
@@ -41,25 +57,37 @@ func TestTheCodeOfThePages(t *testing.T) {
 				continue
 			}
 			folder := "../todo"
-			if string(file[1]) == "source" {
+			if file[1] == "source" {
 				folder = "."
 			} else if filepath.Base(path) == tutorial {
 				folder = "../notes"
 			}
-			source, err := os.ReadFile(filepath.Join(folder, string(file[2])))
+			source, err := os.ReadFile(filepath.Join(folder, file[2]))
 			if err != nil {
 				t.Errorf("%s:%d: %v", path, line, err)
 			} else if missing := firstMissing(code, string(source)); missing != "" {
 				t.Errorf("%s:%d: %s does not have this line at this place: %s", path, line, file[2], missing)
 			}
 		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	}, docs, builders)
 	if blocks == 0 {
 		t.Error("no page has code")
+	}
+}
+
+// TestTheLinksOutsideTheSite finds the file of each link. The build of the site checks the other pages.
+func TestTheLinksOutsideTheSite(t *testing.T) {
+	links := 0
+	pages(t, func(path, page string) {
+		for _, found := range link.FindAllStringSubmatch(page, -1) {
+			links++
+			if _, err := os.Stat(filepath.Join(filepath.Dir(path), found[1])); err != nil {
+				t.Errorf("%s: %v", path, err)
+			}
+		}
+	}, builders, filepath.Join(module, "README.md"))
+	if links == 0 {
+		t.Error("no page has a link")
 	}
 }
 

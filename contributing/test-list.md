@@ -1,8 +1,3 @@
----
-title: Test list
-description: Each promise of the guides and the test that proves it, and how the difficult parts work inside.
----
-
 # Test list
 
 This page is for a person who builds or changes gusset. [How gusset tests itself](quality.md) has the rules for the list. Each section says what is tested, and what is not.
@@ -16,7 +11,7 @@ Tested:
 - A fake does not hide a missing real component.
 - The todo application with its seven layers.
 - The order of `Migrate`, `OnStart`, `OnStop` and `Close`, and what occurs when one of them returns an error.
-- Each row of the [startup errors](../reference/interfaces.md#startup-errors), with the complete message. All errors are in one result.
+- Each row of the [startup errors](../docs/docs/reference/interfaces.md#startup-errors), with the complete message. All errors are in one result.
 
 ## First application
 
@@ -24,7 +19,7 @@ A test follows the page from an empty folder: it builds the first step and the c
 
 ## Template
 
-CI of the [template](template.md) runs its tests and builds the server and the web application.
+CI of the [template](../docs/docs/project/template.md) runs its tests and builds the server and the web application.
 
 Not tested:
 
@@ -80,7 +75,7 @@ Tested:
 - By hand, in Chromium 158: a script in an uploaded HTML file does not run, and the browser shows a PDF with the same policy.
 - An input without a type name.
 - Most startup errors. A test also finds the text of each documented message in the source.
-- The status and the code of each row of [Error codes](../reference/errors.md), and that no code is missing on the page.
+- The status and the code of each row of [Error codes](../docs/docs/reference/errors.md), and that no code is missing on the page.
 
 Not tested:
 
@@ -160,14 +155,14 @@ Tested, on SQLite and on Postgres 18:
 - Schedules: a run each second, a pause, a change, no run at the first start, and one run for three missed days.
 - `Every`: a run at each start and after each interval, also in memory, no second run while one waits, and an interval that is not correct. On Postgres, with three processes that start together and one that starts later.
 - A stop gives the attempt back, also when it was the last one.
-- The first five [startup errors](../reference/background-work.md#startup-errors), and `WritesOnce` with jobs in memory.
+- The first five [startup errors](../docs/docs/reference/background-work.md#startup-errors), and `WritesOnce` with jobs in memory.
 - In memory: the order, `Unique`, `GaveUp`, delays, schedules, no job after a rollback, and the error in a command.
 
 - In memory: `Workers`, a slow handler that does not stop the others, the wait between attempts, a schedule that changes, a long task that fails and starts again, a stop that waits for a handler, and the log line for the jobs that it loses.
 
 Not tested:
 
-- All rules of [Change a job later](../guide/background-work.md#change-a-job-later).
+- All rules of [Change a job later](../docs/docs/guide/background-work.md#change-a-job-later).
 - A change of the clock, and the days when clocks change.
 - The deletion after 24 hours.
 - The order of two senders of one key that commit at the same moment, in memory. The order of the jobs can then be different from the order of the commits.
@@ -211,7 +206,7 @@ Tested, on SQLite and in memory:
 - `Settle` waits for a slow `EventEverywhere` handler. The same tests pass with jobs in memory.
 - A live event for one user, and the end of a connection.
 - A changed configuration, a command and its error, and a file on the disk.
-- The text of each [message](../reference/test-kit.md#messages). The tests use different names for the types.
+- The text of each [message](../docs/docs/reference/test-kit.md#messages). The tests use different names for the types.
 - A fake for an interface that a constructor returns.
 
 Not tested:
@@ -249,12 +244,18 @@ Not tested:
 
 ## Interfaces
 
-- Tested: one component has each method of the page [Interfaces](../reference/interfaces.md) and makes each call. It compiles, and the application accepts it.
+- Tested: one component has each method of the page [Interfaces](../docs/docs/reference/interfaces.md) and makes each call. It compiles, and the application accepts it.
 - Not tested: a method in the source that is not on the page.
 
 ## Code of the pages
 
-Tested: each Go block with a file name is in this file of the example application, line by line. All other Go blocks are correct Go.
+Tested:
+
+- Each Go block with a file name is in this file of the example application, line by line. All other Go blocks are correct Go.
+- The feature of the page [For AI agents](../docs/docs/guide/agents.md) compiles, and its test runs.
+- Each link of this folder and of the README leads to a file that exists.
+
+Not tested: the anchor of such a link. The build of the site checks the links and the anchors of the pages for users.
 
 ## Measured numbers
 

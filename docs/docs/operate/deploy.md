@@ -10,6 +10,8 @@ An application is one binary with environment variables. How you replace it with
 - **SQLite:** stop the old process, and then start the new one.
 - **Postgres:** run the old and the new version together for a short time.
 
+gusset runs on Linux, and on macOS for development. Windows is not supported. The tests of gusset use Postgres 18.
+
 ## Run one process on SQLite
 
 With `river.Module(river.SQLite)`, a SQLite file has one server process. A second server stops immediately:

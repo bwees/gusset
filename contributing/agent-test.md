@@ -1,15 +1,10 @@
----
-title: Agent test
-description: Can an AI agent write correct code with gusset at the first attempt?
----
-
 # Agent test
 
 An AI agent does not know gusset, because no model learned it. The test shows if the guide, the compiler and the startup errors are sufficient.
 
 ## One run
 
-1. The agent gets a copy of the todo application, `AGENTS.md`, and these pages.
+1. The agent gets a copy of the todo application, with an `AGENTS.md` that points to the page [For AI agents](../docs/docs/guide/agents.md).
 2. It gets one task, for example "Add comments to tasks". The task gives all names that the hidden tests use: paths, JSON fields, texts.
 3. It writes the code and its own tests, without a person.
 4. The hidden tests run on the result. The agent never sees them.

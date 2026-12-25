@@ -77,6 +77,7 @@ $ curl localhost:8080/api/hello/Ada
 - [Build the notes server](docs/docs/guide/getting-started.md) with SQLite and a background job.
 - [Start a new project with the bwees/stack template](docs/docs/project/template.md).
 - [Move a Go server to gusset](docs/docs/guide/move.md) one controller at a time.
+- [Give an AI agent one page to read](docs/docs/guide/agents.md) before it writes an application.
 - [Read the documentation](https://bwees.github.io/gusset/).
 
 ## Work on gusset
@@ -87,3 +88,5 @@ mise run lint
 pnpm --dir docs install
 mise run docs
 ```
+
+The folder [contributing](contributing) has the decisions, the test list and the release rules.

@@ -34,8 +34,8 @@ func (s *ProjectService) Create(ctx context.Context, in CreateProject) (*schema.
 
 From these lines, gusset reads and checks the request, finds the user, and writes the JSON and the OpenAPI document. If you make a mistake, such as a route without `Access`, the application does not start and tells you why.
 
-:::info Version 0.1
-gusset is new. Before version 1, a change can break your application. [Upgrade](project/upgrade.md) says how you see this.
+:::info Before version 1
+gusset is new, and a change can break your application. [Upgrade](project/upgrade.md) says how you see this.
 :::
 
 ## What is in it
@@ -62,4 +62,5 @@ Most pages use the same small todo application. A user makes a project and adds 
 - [First application](guide/getting-started.md): build a small server in five steps.
 - [Move an existing application](guide/move.md): the steps, and what each part becomes.
 - [Start from the template](project/template.md): make a real project.
+- [For AI agents](guide/agents.md): the one page that an AI agent reads before it writes code.
 - [Components and layers](guide/application.md): how gusset connects your structs.

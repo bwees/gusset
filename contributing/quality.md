@@ -1,8 +1,3 @@
----
-title: How gusset tests itself
-description: The tests, the load targets and the failures that gusset must survive.
----
-
 # How gusset tests itself
 
 **A page is a promise, and each promise has a test.** The [test list](test-list.md) has the tests of each page. The pull request that builds a page also builds its part of the list.
@@ -78,4 +73,4 @@ The numbers are from research on a virtual machine with 6 CPUs (AMD EPYC Milan).
 
 ## Tests of the test kit
 
-The [test kit](../guide/testing.md) is also a promise. A second set of tests starts a failing test as a process and compares its output. A test kit with a defect can hide each other defect.
+The [test kit](../docs/docs/guide/testing.md) is also a promise. A second set of tests starts a failing test as a process and compares its output. A test kit with a defect can hide each other defect.
