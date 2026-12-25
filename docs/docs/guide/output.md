@@ -15,6 +15,8 @@ func (s *ProjectService) List(ctx context.Context, in ListProjects) ([]*schema.P
 
 The output can be a struct, a list, a text or a number. A `nil` list becomes `[]`, so the client never gets `null` for a list. `gusset.None` is the status 204 without a body.
 
+A `nil` pointer in a field becomes `null`, and the OpenAPI document says so. With `omitzero`, the answer does not have the field.
+
 A `POST` answers 201, and all other methods answer 200. To change this, set `Status` in the [route options](../reference/web.md#route-options).
 
 The other outputs on this page use types of the package `web`. A service does not import `web`, so write these handlers as methods of the controller. The method calls the service, and then makes the output.

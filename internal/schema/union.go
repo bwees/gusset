@@ -47,7 +47,7 @@ func variants(t reflect.Type) (key reflect.Type, payloads map[string]any) {
 func (r *registry) union(t, key reflect.Type, payloads map[string]any) *huma.Schema {
 	typeField := onlyField(t, "the type "+key.String(), func(f reflect.Type) bool { return f == key })
 	payloadField := onlyField(t, "the type any or jsontext.Value", isPayload)
-	plain := huma.SchemaFromType(r, t)
+	plain := r.object(t)
 	if len(payloads) == 0 {
 		panic(fmt.Errorf("%s.Variants is empty", t))
 	}
@@ -92,7 +92,7 @@ func isPayload(t reflect.Type) bool {
 func onlyField(t reflect.Type, want string, fits func(reflect.Type) bool) string {
 	var names []string
 	for f := range t.Fields() {
-		if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); fits(f.Type) && name != "" && name != "-" {
+		if name, _, _ := strings.Cut(f.Tag.Get(jsonTag), ","); fits(f.Type) && name != "" && name != "-" {
 			names = append(names, name)
 		}
 	}

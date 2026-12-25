@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 
@@ -15,6 +16,8 @@ import (
 const (
 	openAPIVersion = "3.1.0"
 
+	jsonTag = "json"
+
 	jsonContent    = "application/json"
 	problemContent = "application/problem+json"
 
@@ -22,6 +25,8 @@ const (
 	liveExtension       = "x-live-events"
 	liveSchema          = "LiveEvents"
 )
+
+var refOrNull = regexp.MustCompile(`"\$ref":"([^"]+)` + regexp.QuoteMeta(orNull) + `"`)
 
 // Document is the OpenAPI document of an application.
 type Document struct {
@@ -43,6 +48,7 @@ func (d *Document) JSON() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	raw = refOrNull.ReplaceAll(raw, []byte(`"anyOf":[{"$$ref":"$1"},{"type":"null"}]`))
 	return jsontext.AppendFormat(nil, raw, jsontext.Multiline(true), jsontext.WithIndent("  "))
 }
 

@@ -11,6 +11,8 @@ import (
 	"net/url"
 	"reflect"
 	"strings"
+
+	"github.com/bwees/gusset/internal/schema"
 )
 
 // NewRequest is the opposite of Read: it makes the request that a handler reads as input. The test kit uses it.
@@ -46,8 +48,8 @@ func NewRequest(ctx context.Context, method, path string, input any) (*http.Requ
 		case f.Tag.Get(bodyTag) != "" && !zero:
 			body = value.Interface().(io.Reader)
 		case f.Tag.Get(jsonTag) != "":
-			name, options, _ := strings.Cut(f.Tag.Get(jsonTag), ",")
-			if name != noJSON && (!zero || !strings.Contains(options, omit)) {
+			name, _, _ := strings.Cut(f.Tag.Get(jsonTag), ",")
+			if name != noJSON && (!zero || !schema.Omits(f)) {
 				fields[name] = value.Interface()
 			}
 		}

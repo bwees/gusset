@@ -807,6 +807,84 @@ func TestTheDocumentShowsTheRule(t *testing.T) {
 	}
 }
 
+type Owner struct {
+	Name string `json:"name" minLength:"2"`
+}
+
+type Base struct {
+	Hidden   *Owner `json:"hidden"`
+	Reviewer *Owner `json:"reviewer"`
+}
+
+type Named struct {
+	Reviewer *Owner `json:"reviewer,omitzero"`
+}
+
+type Node struct {
+	Named `json:"named"`
+	Base
+	Hidden  Owner             `json:"hidden"`
+	Next    *Node             `json:"next"`
+	Role    *Role             `json:"role" doc:"null for a guest"`
+	Format  *Format           `json:"format"`
+	Tags    *[]string         `json:"tags"`
+	Drawing *Drawing          `json:"drawing"`
+	Skipped *Owner            `json:"skipped,omitzero"`
+	Until   *time.Time        `json:"until,omitzero"`
+	Choice  patch.Field[Role] `json:"choice,omitzero"`
+	Owners  []*Owner          `json:"owners"`
+	ByName  map[string]*Owner `json:"byName"`
+}
+
+func TestNull(t *testing.T) {
+	type in struct {
+		Filter  *Role             `query:"filter"`
+		Limit   *int              `query:"limit"`
+		Owner   *Owner            `json:"owner" doc:"null for a guest"`
+		Role    *Role             `json:"role"`
+		Node    *Node             `json:"node,omitzero"`
+		Skipped *Role             `json:"skipped,omitzero"`
+		Choice  patch.Field[Role] `json:"choice,omitzero"`
+	}
+	var got in
+	s := serve(t, web.Config{}, func(r *web.Router) {
+		r.Patch("/null", func(_ context.Context, in in) (*Node, error) { got = in; return &Node{}, nil }, web.Route{Access: web.Public(), ID: "null"})
+	})
+
+	node := `{"hidden":{"name":"ann"},"next":null,"role":null,"format":null,"tags":null,"drawing":null,"owners":[],"byName":{},"reviewer":null,"named":{}}`
+	if res := call(s, "PATCH", "/api/null", `{"owner":null,"role":null,"choice":null,"node":`+node+`}`); res.Code != 200 || got.Owner != nil || got.Role != nil || got.Node == nil || !got.Choice.Set {
+		t.Errorf("%d %s %+v", res.Code, res.Body, got)
+	}
+	for body, want := range map[string]string{
+		`{"owner":{"name":"a"},"role":"boss","skipped":null,"node":null}`: "node must not be null; owner.name must have at least 2 characters; role must be one of viewer, editor; skipped must not be null",
+		`{"owner":null,"role":null,"choice":"boss","node":` + strings.Replace(node, `"next":null`, `"next":{}`, 1) + `}`: "choice must be one of viewer, editor; " +
+			"node.next must have the field byName; node.next must have the field drawing; node.next must have the field format; node.next must have the field hidden; " +
+			"node.next must have the field named; node.next must have the field next; node.next must have the field owners; node.next must have the field reviewer; node.next must have the field role; node.next must have the field tags",
+		`{"owner":{"name":null},"role":"editor"}`:                                                              "owner.name must be a text",
+		`{"owner":null,"role":null,"node":` + strings.Replace(node, `"owners":[]`, `"owners":[null]`, 1) + `}`: "node.owners[0] must be an object",
+	} {
+		if res := call(s, "PATCH", "/api/null", body); res.Code != 422 || res.fields() != want {
+			t.Errorf("%s:\ngot  %d %s\nwant %s", body, res.Code, res.fields(), want)
+		}
+	}
+
+	document := compact(t, call(s, "GET", "/api/openapi.json", "").Body.Bytes())
+	orNull := func(name string) string {
+		return `"anyOf":[{"$ref":"#/components/schemas/` + name + `"},{"type":"null"}]`
+	}
+	for _, want := range []string{
+		`"properties":{"choice":{` + orNull("Role") + `},"node":{"$ref":"#/components/schemas/Node"},"owner":{` + orNull("Owner") + `,"description":"null for a guest"},"role":{` + orNull("Role") + `},"skipped":{"$ref":"#/components/schemas/Role"}}`,
+		`"properties":{"byName":{"additionalProperties":{"$ref":"#/components/schemas/Owner"},"type":"object"},"choice":{` + orNull("Role") + `},"drawing":{` + orNull("Drawing") + `},"format":{` + orNull("Format") + `},` +
+			`"hidden":{"$ref":"#/components/schemas/Owner"},"named":{"$ref":"#/components/schemas/Named"},"next":{` + orNull("Node") + `},"owners":{"items":{"$ref":"#/components/schemas/Owner"},"type":"array"},"reviewer":{` + orNull("Owner") + `},"role":{` + orNull("Role") + `,"description":"null for a guest"},` +
+			`"skipped":{"$ref":"#/components/schemas/Owner"},"tags":{"items":{"type":"string"},"type":["array","null"]},"until":{"format":"date-time","type":"string"}}`,
+		`"schema":{"$ref":"#/components/schemas/Role"}`, `"schema":{"format":"int64","type":"integer"}`, `"schema":{"$ref":"#/components/schemas/Node"}`,
+	} {
+		if !strings.Contains(document, want) {
+			t.Errorf("no %s in %s", want, document)
+		}
+	}
+}
+
 type (
 	Shape      string
 	Format     uint8
