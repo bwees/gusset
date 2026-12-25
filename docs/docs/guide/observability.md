@@ -48,14 +48,15 @@ METRICS_ADDRESS=:9090
 
 Prometheus then reads `http://<server>:9090/metrics`. The port is separate, so that a proxy does not publish the metrics to the internet.
 
-| Metric                                 | Labels                                                           | What it shows                                                             |
-| -------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `http_server_request_duration_seconds` | `http_request_method`, `http_route`, `http_response_status_code` | Time and number of requests                                               |
-| `gusset_job_duration_seconds`          | `handler`, `result`                                              | Time and number of attempts. The result is `done`, `failed` or `gave_up`. |
-| `gusset_jobs_waiting`                  | `handler`                                                        | Jobs that wait now                                                        |
-| `gusset_jobs_oldest_seconds`           | `handler`                                                        | How long the oldest one waits. Use this for an alert.                     |
-| `gusset_live_connections`              |                                                                  | Browsers that are connected now                                           |
-| `go_...`, `process_...`                |                                                                  | Memory, goroutines, CPU time                                              |
+| Metric                                 | Labels                                                           | What it shows                                                                  |
+| -------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `http_server_request_duration_seconds` | `http_request_method`, `http_route`, `http_response_status_code` | Time and number of requests                                                    |
+| `gusset_job_duration_seconds`          | `handler`, `result`                                              | Time and number of attempts. The result is `done`, `failed` or `gave_up`.      |
+| `gusset_jobs_waiting`                  | `handler`                                                        | Jobs that wait now                                                             |
+| `gusset_jobs_oldest_seconds`           | `handler`                                                        | How long the oldest one waits. Use this for an alert.                          |
+| `gusset_live_connections`              |                                                                  | Browsers that are connected now                                                |
+| `gusset_live_slow_clients_total`       |                                                                  | Connections for live events that gusset closed because the client was too slow |
+| `go_...`, `process_...`                |                                                                  | Memory, goroutines, CPU time                                                   |
 
 The label `http_route` is the pattern, such as `/api/projects/{id}`, and never the real path. An unknown path gets `none`. So a scanner that asks for random paths does not make new series. The requests of live events are not in the request metric, because they can be open for hours.
 

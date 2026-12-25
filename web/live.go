@@ -22,7 +22,6 @@ import (
 	"github.com/bwees/gusset/internal/rooms"
 	"github.com/bwees/gusset/internal/safe"
 	"github.com/bwees/gusset/internal/socketio"
-	"github.com/bwees/gusset/internal/tx"
 )
 
 const liveTopic = "live "
@@ -93,6 +92,7 @@ type endpoints struct {
 	all    []*Live
 	events map[string]reflect.Type
 	errs   []error
+	onSlow func()
 }
 
 // Live serves live events for the clients of Socket.IO. The path has /api in front, as for a route.
@@ -217,19 +217,11 @@ func (l *Live) Disconnect[E any](rooms func(E) []Room) {
 	l.handle(func(ctx context.Context, e E) error { return l.sockets.Disconnect(ctx, texts(rooms(e))) })
 }
 
-// handle binds fn as a normal event handler. A Broadcaster waits for the commit itself. Without one, fn waits.
+// handle binds fn as a normal event handler, so that an event that no client can receive is an error of Publish.
 func (l *Live) handle[E any](fn func(context.Context, E) error) {
 	l.used = true
 	l.bus.Handle(reflect.TypeFor[E](), func(ctx context.Context, event any) error {
-		if l.between != nil {
-			return fn(ctx, event.(E))
-		}
-		tx.AfterCommit(ctx, func() {
-			if err := safe.Call(func() error { return fn(tx.Detach(ctx), event.(E)) }); err != nil {
-				slog.ErrorContext(ctx, "live event failed", "error", err)
-			}
-		})
-		return nil
+		return fn(ctx, event.(E))
 	})
 }
 
@@ -301,7 +293,7 @@ func (e *endpoints) check(c LiveConfig, only jobs.Work) error {
 		options := socketio.Options{
 			SignIn: l.signIn, Join: l.join, Leave: l.leave, Message: l.receive, Transports: texts(l.route.Transports),
 			Broadcaster: e.between, Topic: liveTopic + l.path,
-			Queue: c.Queue, WriteTimeout: c.WriteTimeout, PingInterval: c.PingInterval, PingTimeout: c.PingTimeout, CheckInterval: c.CheckInterval,
+			OnSlow: e.onSlow, Queue: c.Queue, WriteTimeout: c.WriteTimeout, PingInterval: c.PingInterval, PingTimeout: c.PingTimeout, CheckInterval: c.CheckInterval,
 		}
 		l.sockets = socketio.New(options)
 		e.counts.Sources = append(e.counts.Sources, l.sockets)

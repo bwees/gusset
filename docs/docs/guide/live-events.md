@@ -156,6 +156,32 @@ func (c *LiveController) changed(ctx context.Context, room web.Room) error {
 
 Both know **only this process**. For the numbers of [many processes](processes.md), let each process write its own to the database at an interval.
 
+### Start work for a room
+
+Some work is necessary only while a person looks at a room, such as the import of tasks from an outside calendar. Do not use `Connections(room) == 1` to find the first connection:
+
+- If two connections join at the same moment, both can see 2. Then nobody starts the work.
+- A different process has its own number, so each process has its own first connection.
+
+Call the service for each join instead, and make a second call harmless. Here, the table `imports` has one row for each project that needs an import:
+
+```go
+func (c *LiveController) joined(ctx context.Context, room web.Room) error {
+	return c.imports.Need(ctx, string(room))
+}
+
+// Need runs for each join. Only the first one adds a row.
+func (r *ImportRepository) Need(ctx context.Context, room string) error {
+	_, err := gusset.Conn(ctx, r.db).ExecContext(ctx, `INSERT INTO imports (room, needed_at) VALUES ($1, $2)
+		ON CONFLICT (room) DO UPDATE SET needed_at = excluded.needed_at`, room, r.clock.Now())
+	return err
+}
+```
+
+`joined` is the function of `l.OnJoinRoom`. `c.imports` is a service that calls the repository.
+
+To find the end, let each process call `Need` for its rooms in `Occupied()` at an interval, with [`h.Run` and `EachProcess`](schedules.md). A row with an old time then needs no more work. This also works after `kill -9`, when `OnLeaveRoom` cannot run.
+
 ## Sign a connection in
 
 `Access` is `web.Public()`, `web.SignedIn()` or `web.Needs(permission)`. A public endpoint needs no sign-in, and `Connect` then cannot have the user.

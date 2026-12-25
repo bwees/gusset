@@ -174,8 +174,8 @@ Tested:
 - **Official client 4.8.4,** with only WebSocket, with only long-polling, and with the change from one to the other: sign-in, refusal, event, answer, reconnect, end of a session. With 20 clients, 5,000 events and about 40 forced losses, no client missed an event after `connect`.
 - A different struct for the browser, and a different name for an event.
 - One event for a connection in two rooms, and none for a different user.
-- Commit and rollback, with jobs in memory.
-- A slow client is closed, and a fast client gets each event.
+- Commit and rollback, with jobs in memory, and a rollback for an event that is too large.
+- A slow client is closed and counted, and a fast client gets each event.
 - A missing pong, a wrong origin, a transport that is not permitted, an event that is too large, a poll that arrives two times.
 - Long-polling from a page of an origin in `WEB_ORIGINS`, and from a different one.
 - An event from a client: its input, its answer, a problem, a panic, and an unknown name. The first data comes before a newer event.

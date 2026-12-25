@@ -168,6 +168,23 @@ func TestALiveEventLeavesAfterTheCommitForItsRooms(t *testing.T) {
 	equal(t, fmt.Sprint(bob.Events[UploadProgress]("UploadProgressV2")), "[{ 50}]")
 }
 
+func TestALiveEventThatNoClientCanReceiveStopsTheTransaction(t *testing.T) {
+	t.Parallel()
+	a := startLive(t)
+	db, err := sql.Open("sqlite3", "file:"+t.TempDir()+"/test.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	err = gusset.Tx(t.Context(), db, func(ctx context.Context) error {
+		_ = a.Get[*gusset.Events]().Publish(ctx, AssetsTrashed{AssetIDs: []string{strings.Repeat("x", 1<<20)}, UserIDs: []string{"ann"}})
+		return nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "live event AssetsTrashed has ") {
+		t.Errorf("got the error %v", err)
+	}
+}
+
 func TestTheEndOfASessionEndsItsConnection(t *testing.T) {
 	t.Parallel()
 	a := startLive(t)

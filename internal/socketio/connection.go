@@ -72,6 +72,7 @@ func (c *Connection) open(upgrades ...string) []byte {
 func (c *Connection) tooSlow() {
 	if c.ctx.Err() == nil {
 		slog.WarnContext(c.ctx, "live connection closed", "reason", "the client is too slow")
+		c.server.opts.OnSlow()
 	}
 	c.cancel()
 }
