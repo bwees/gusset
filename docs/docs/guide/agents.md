@@ -15,7 +15,7 @@ This page is for an AI agent, and it is sufficient for a normal feature. You do 
 4. **A handler of a route is `func(context.Context, In) (Out, error)`.** Use `gusset.None` for no input or no output. Each field of `In` needs a tag: `path`, `query`, `header`, `cookie` or `json`. The user has no tag.
 5. **A `json` field is required.** Add `omitzero` or a `default` to make it optional. An unknown JSON field is an error.
 6. **Each route needs `Access`:** `web.Public()`, `web.SignedIn()` or `web.Needs(permission)`. gusset adds `/api` before the path. `Access` does not know the row, so the service checks who can see it.
-7. **Return an error of `apperr` if the client can react.** Each other error becomes a 500, and only the log has its text.
+7. **Return an error of `apperr` if the client can react.** Each other error becomes a 500, or a 503 at the end of the time limit. Only the log has its text.
 8. **Begin a transaction with `gusset.Tx`** in the service. Use only the inner `ctx` in it. In a repository, call `gusset.Conn(ctx, r.db)` for each query.
 9. **An event calls its handlers at once,** in the transaction of the publisher. **A job runs after the commit,** and can run two times. Do slow work and calls to outside systems in a job, with one call in each job. Put IDs in the job, and read the row in its handler.
 10. **Jobs are in memory by default,** and a stop of the process loses the ones that wait. For work that must occur, such as a mail, add `river.Module`, which keeps them in the database.
@@ -291,7 +291,7 @@ func TestTheAssigneeGetsAMail(t *testing.T) {
 | `min:"1"`, `max:"9"`                           | `minimum:"1"` for a number, `minLength:"1"` for a text, `minItems:"1"` for a list.                                                                                                            |
 | `time.Now()`                                   | `s.clock.Now()`. The constructor asks for `*gusset.Clock`.                                                                                                                                    |
 | `go func() { … }()`                            | `jobs.Enqueue` for one piece of work, `h.Every` or `h.Schedule` for work that repeats, `h.Run` for a loop without an end                                                                      |
-| `db.QueryContext(ctx, …)`, `db.BeginTx`        | `gusset.Conn(ctx, r.db).QueryContext(ctx, …)`, and `gusset.Tx`. A query on `db` is not in the transaction. In a `gusset.Tx` on SQLite, such a write waits 5 seconds and fails.                |
+| `db.QueryContext(ctx, …)`, `db.BeginTx`        | `gusset.Conn(ctx, r.db).QueryContext(ctx, …)`, and `gusset.Tx`. A query on `db` is not in the transaction. In a `gusset.Tx` on SQLite, such a write waits for the transaction and fails.      |
 | `func(w http.ResponseWriter, r *http.Request)` | `func(ctx, In) (Out, error)`. For a file, a cookie or a header, return `web.File` or `web.Response` from a method of the controller. `r.Handle` is for a library with its own `http.Handler`. |
 | `http.Error(w, "…", 404)`                      | `return apperr.NotFound("task %d not found", id)`                                                                                                                                             |
 | `os.Getenv("MAIL_SERVER")`                     | A field of the configuration with the tag `env`. The constructor asks for the configuration.                                                                                                  |
