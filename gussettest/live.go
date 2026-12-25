@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -37,6 +38,7 @@ const (
 // Live is an open Socket.IO connection.
 type Live struct {
 	t       testing.TB
+	names   []string // of the events that the application sends
 	socket  *websocket.Conn
 	answers chan string   // to the marker and to Emit
 	ended   chan struct{} // after the last hook of the server
@@ -54,7 +56,7 @@ type liveEvent struct {
 // uses only WebSocket.
 func (c *Client) Live(path string) *Live {
 	c.t.Helper()
-	l := &Live{t: c.t, answers: make(chan string, 1), ended: make(chan struct{})}
+	l := &Live{t: c.t, names: c.handler.LiveEvents(), answers: make(chan string, 1), ended: make(chan struct{})}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer close(l.ended)
 		c.handler.ServeHTTP(w, r)
@@ -188,9 +190,12 @@ func (l *Live) emit(name string, in, out any) (p *web.Problem) {
 	return p
 }
 
-// Events are the events with this name that the client received, in order.
+// Events are the events with this name that the client received, in order. A name that the application never sends fails the test.
 func (l *Live) Events[E any](name string) []E {
 	l.t.Helper()
+	if !slices.Contains(l.names, name) {
+		l.t.Fatalf("the application has no live event %q. It has: %s", name, strings.Join(l.names, ", "))
+	}
 	l.catchUp()
 	l.mu.Lock()
 	defer l.mu.Unlock()

@@ -69,6 +69,14 @@ func (r *registry) Schema(t reflect.Type, allowRef bool, hint string) *huma.Sche
 		if key, payloads := variants(base); key != nil {
 			return r.union(base, key, payloads)
 		}
+		for f := range base.Fields() {
+			if !f.IsExported() || f.Tag.Get("json") == "-" {
+				continue
+			}
+			if err := CheckOtherRules(base.String()+"."+f.Name, f.Tag); err != nil {
+				panic(err)
+			}
+		}
 		return huma.SchemaFromType(r, base)
 	})
 	if allowRef {

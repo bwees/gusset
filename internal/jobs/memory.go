@@ -107,10 +107,11 @@ func (m *Memory) Start(context.Context) error {
 	return nil
 }
 
-func (m *Memory) Stop(context.Context) error {
+func (m *Memory) Stop(ctx context.Context) error {
 	m.mu.Lock()
-	close(m.stopping) // insert adds nothing after this
+	close(m.stopping) // insert starts nothing after this
 	m.mu.Unlock()
+	defer m.logLost(ctx)
 	defer m.cancel()
 	done := make(chan struct{})
 	go func() { m.running.Wait(); close(done) }()
@@ -125,6 +126,22 @@ func (m *Memory) Stop(context.Context) error {
 		return nil
 	case <-time.After(StopRest):
 		return errors.New("a handler or a long task did not return after its ctx ended")
+	}
+}
+
+// logLost writes the jobs that did not finish before the stop. A schedule is not a loss, because it runs again.
+func (m *Memory) logLost(ctx context.Context) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	lost := map[string]int{}
+	for e := range m.messages {
+		lost[e.Handler.Name]++
+	}
+	for _, s := range m.on.Schedules {
+		delete(lost, s.Name)
+	}
+	if len(lost) > 0 {
+		slog.WarnContext(ctx, "the stop lost jobs in memory. Add river.Module to keep them", "jobs", lost)
 	}
 }
 
@@ -213,7 +230,7 @@ func (m *Memory) Insert(ctx context.Context, messages []Message) error {
 
 func (m *Memory) insert(message Message) {
 	line := m.lines[message.Key]
-	if m.isStopping() || message.Unique && slices.ContainsFunc(line, func(e *entry) bool { return !e.running }) {
+	if message.Unique && slices.ContainsFunc(line, func(e *entry) bool { return !e.running }) {
 		return
 	}
 	e := &entry{Message: message, due: m.clock.Now().Add(message.Delay), turn: make(chan struct{})}
@@ -224,11 +241,13 @@ func (m *Memory) insert(message Message) {
 		m.lines[message.Key] = append(line, e)
 	}
 	m.messages[e] = true
+	if m.isStopping() {
+		return
+	}
 	m.running.Go(func() {
-		if wait(m, m.started) && m.waitUntil(e.due) && wait(m, e.turn) {
-			m.attempts(e)
+		if wait(m, m.started) && m.waitUntil(e.due) && wait(m, e.turn) && m.attempts(e) {
+			m.remove(e)
 		}
-		m.remove(e)
 	})
 }
 
@@ -277,7 +296,8 @@ func (m *Memory) remove(e *entry) {
 	}
 }
 
-func (m *Memory) attempts(e *entry) {
+// attempts returns false when the process stops before the end of the work.
+func (m *Memory) attempts(e *entry) bool {
 	h := e.Handler
 	workers, own := m.workers[h.Name]
 	if !own {
@@ -286,24 +306,26 @@ func (m *Memory) attempts(e *entry) {
 	for n := 1; ; n++ {
 		select {
 		case <-m.stopping:
-			return
+			return false
 		case workers <- struct{}{}:
 		}
 		result, err := m.attempt(e, n)
 		<-workers
 		switch result {
-		case Done, Interrupt:
-			return
+		case Done:
+			return true
+		case Interrupt:
+			return false
 		case GivenUp:
 			m.giveUp(e.Message, n, err)
-			return
+			return true
 		}
 		delay := RetryDelay(n)
 		if m.clock.IsStopped() {
 			delay = 0
 		}
 		if !wait(m, time.After(delay)) {
-			return
+			return false
 		}
 	}
 }

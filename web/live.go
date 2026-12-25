@@ -281,9 +281,7 @@ func (l *Live) receive(ctx context.Context, conn *socketio.Connection, name stri
 		return []any{nil, out}
 	}
 	p := ProblemOf(ctx, err)
-	if p.isForTheLog() {
-		slog.ErrorContext(ctx, "live event of a client failed", "event", name, "error", err)
-	}
+	p.log(ctx, "live event of a client failed", err, "event", name)
 	return []any{p}
 }
 
@@ -323,6 +321,7 @@ func (l *Live) signIn(r *http.Request) (user any, rooms []string, err error) {
 	})
 	if _, ok := errors.AsType[*apperr.Error](err); ok {
 		p := ProblemOf(r.Context(), err)
+		p.log(r.Context(), "live sign-in failed", err, routeAttr(r))
 		return nil, nil, &socketio.Refusal{Message: p.Detail, Data: p}
 	}
 	return user, rooms, err

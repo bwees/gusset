@@ -40,7 +40,9 @@ func SignedIn() Access { return Access{kind: signedIn} }
 // Needs is for each user whose method Can permits it.
 func Needs[P ~string](permission P) Access {
 	a := Access{kind: signedIn, permission: string(permission)}
-	if known := schema.FixedValues(reflect.TypeFor[P]()); known != nil && !slices.Contains(known, any(a.permission)) {
+	if permission == "" {
+		a.err = errors.New("web.Needs has an empty permission. Use web.SignedIn if each user can use the route")
+	} else if known := schema.FixedValues(reflect.TypeFor[P]()); known != nil && !slices.Contains(known, any(a.permission)) {
 		a.err = fmt.Errorf("%q is not in %s.Values", a.permission, reflect.TypeFor[P]())
 	}
 	return a

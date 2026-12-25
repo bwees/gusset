@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
 	"reflect"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -185,6 +187,9 @@ func (s *server) Start(ctx context.Context) error {
 
 // URL is where the test kit finds the running server.
 func (s *server) URL() string { return "http://" + s.address }
+
+// LiveEvents has the names of all live events. The test kit finds a wrong name with it.
+func (s *server) LiveEvents() []string { return slices.Sorted(maps.Keys(s.live.events)) }
 
 func (s *server) Stop(ctx context.Context) error {
 	s.ready.Store(false)

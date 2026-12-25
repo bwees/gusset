@@ -53,6 +53,14 @@ func TestTheErrorsOfTheConstructors(t *testing.T) {
 			modules(one("service", func(*b) *a { return &a{} }, func(*c) *b { return &b{} }, func(*a) *c { return &c{} })),
 			"app_test.a needs app_test.b needs app_test.c needs app_test.a. Remove one of these parameters",
 		},
+		"a circle that a fake hides": {
+			app.Spec{Modules: []app.Module{one("service", newFiles, func(storage) *a { return &a{} }, func(*a) storage { return nil })}, Fakes: []any{&memory{}}},
+			"app_test.storage needs app_test.a needs app_test.storage. Remove one of these parameters",
+		},
+		"a missing constructor that a fake hides": {
+			app.Spec{Modules: []app.Module{one("service", newFiles)}, Fakes: []any{&memory{}}},
+			"app_test.files needs app_test.storage, and no component has its methods. Add the constructor of one that has them",
+		},
 		"two constructors for one type": {
 			modules(app.Module{Name: "todo", Layers: map[string][]any{"service": {newDisk}}}, app.Module{Name: "admin", Layers: map[string][]any{"service": {newDisk}}}),
 			`modules "todo" and "admin" both build *app_test.disk. Remove one`,

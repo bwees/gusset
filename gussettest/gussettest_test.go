@@ -88,6 +88,9 @@ type controller struct{ service *service }
 func (c *controller) RegisterRoutes(r *web.Router) {
 	r.Post("/tasks/{id}", c.rename, web.Route{Access: web.Public()})
 	r.Get("/broken", c.broken, web.Route{Access: web.Public()})
+	l := r.Live("/projects/{id}/live", web.LiveRoute{Access: web.Public()})
+	l.Send(func(e taskShared) ([]web.Room, string) { return nil, e.Title }, web.LiveOptions{Name: "taskShared"})
+	l.Send(func(e taskShared) ([]web.Room, string) { return nil, e.Title }, web.LiveOptions{Name: "shared"})
 }
 
 func (c *controller) rename(_ context.Context, in taskByID) (taskByID, error) { return in, nil }
@@ -303,6 +306,16 @@ want the code "conflict"`,
 				New(t, withRiver(&Calls[string]{}), Options[testConfig]{Config: func(c *testConfig) { c.Members = 0 }})
 			},
 			`the configuration of the test is not correct: MEMBERS must be 1 or more`,
+		},
+		"unknown live event": {
+			func(t testing.TB) {
+				screen := start(t).Visitor().Live("/projects/1/live")
+				if got := screen.Events[string]("shared"); len(got) != 0 {
+					t.Fatal(got)
+				}
+				screen.Events[string]("taskSharde")
+			},
+			`the application has no live event "taskSharde". It has: shared, taskShared`,
 		},
 		"no component": {
 			func(t testing.TB) { start(t).Get[*strings.Builder]() },

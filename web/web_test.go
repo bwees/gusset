@@ -488,6 +488,9 @@ func TestErrors(t *testing.T) {
 	if !strings.Contains(logs.String(), "secret table") || !strings.Contains(logs.String(), "web_test.go") {
 		t.Error("the log has no error or no stack", logs.String())
 	}
+	if want := `level=INFO msg="request failed" method=GET route=/api/own error="internal words: 9 photos"`; !strings.Contains(logs.String(), want) || strings.Count(logs.String(), "request failed") != 4 {
+		t.Errorf("want this line, and one for each of internal, panic and slow: %s\n%s", want, logs)
+	}
 	if !errors.Is(full.With("x"), full) || !errors.Is(full, apperr.ErrConflict) || errors.Is(apperr.Conflict("x"), full) {
 		t.Error("errors.Is")
 	}
@@ -910,6 +913,7 @@ func TestStartupErrors(t *testing.T) {
 	for want, register := range map[string]routes{
 		`GET /x: no access rule. Set Access in web.Route to web.Needs, web.SignedIn or web.Public`:                func(r *web.Router) { r.Get("/x", ok, web.Route{}) },
 		`GET /x: "vewer" is not in web_test.Role.Values`:                                                          func(r *web.Router) { r.Get("/x", ok, web.Route{Access: web.Needs(Role("vewer"))}) },
+		`GET /x: web.Needs has an empty permission. Use web.SignedIn if each user can use the route`:              func(r *web.Router) { r.Get("/x", ok, web.Route{Access: web.Needs("")}) },
 		`GET /x: the route is public, so struct { User web_test.person }.User can be empty. Use *web_test.person`: func(r *web.Router) { r.Get("/x", albums{}.list, web.Route{Access: web.Public()}) },
 		`GET /x/{id}: the path has {id}, and web_test.nothing has no field with path:"id"`:                        func(r *web.Router) { r.Get("/x/{id}", ok, web.Route{Access: web.Public()}) },
 		`GET /x/{id}: web_test.twice has two fields with the name "id"`: func(r *web.Router) {
@@ -953,6 +957,74 @@ func TestStartupErrors(t *testing.T) {
 	if _, err := newServer(web.Config{}, &clock.Clock{}, routes(func(r *web.Router) { r.Get("/x", ok, web.Route{Access: web.SignedIn()}) })); err == nil || err.Error() != "GET /x: the route needs a user, and no component calls SignIn in RegisterInputs" {
 		t.Error(err)
 	}
+}
+
+type (
+	otherText struct {
+		Title string `json:"title" validate:"required"`
+	}
+	otherNumber struct {
+		Pages patch.Field[int] `json:"pages,omitzero" max:"9"`
+	}
+	otherBelow struct {
+		Tasks  []otherBelow           `json:"tasks"`
+		Labels map[string]*otherNames `json:"labels"`
+	}
+	otherNames struct {
+		Names []string `json:"names" binding:"min=1"`
+	}
+	otherInUnion struct {
+		Type Shape `json:"type"`
+		Data any   `json:"data"`
+	}
+	otherData struct {
+		Done bool `json:"done" valid:"required"`
+	}
+	otherRow struct {
+		Name   string    `json:"name" gorm:"size:9" minLength:"1"`
+		Hidden string    `json:"-" min:"1"`
+		Owner  otherText `json:"-"`
+		Code   otherCode `json:"code"`
+	}
+	// otherCode is a text in JSON, so its fields do not matter.
+	otherCode struct {
+		Digits string `validate:"required"`
+	}
+	otherHidden struct {
+		otherText `json:"-"`
+		Name      string `json:"name"`
+	}
+)
+
+func (*otherCode) UnmarshalText([]byte) error { return nil }
+func (otherInUnion) Variants() map[Shape]any  { return map[Shape]any{"done": otherData{}} }
+
+func TestTheRulesOfOtherLibraries(t *testing.T) {
+	const end = ", and gusset does not read it. Use a tag such as minLength or minimum"
+	for want, register := range map[string]routes{
+		`POST /x: web_test.otherText.Title has the tag "validate"` + end: otherInput[otherText],
+		`POST /x: web_test.otherNumber.Pages has the tag "max"` + end:    otherInput[otherNumber],
+		`POST /x: web_test.otherNames.Names has the tag "binding"` + end: otherInput[otherBelow],
+		`POST /x: web_test.otherData.Done has the tag "valid"` + end: otherInput[struct {
+			Changes []otherInUnion `json:"changes"`
+		}],
+		`GET /x: web_test.otherText.Title has the tag "validate"` + end: func(r *web.Router) {
+			r.Get("/x", func(context.Context, struct{}) (otherText, error) { return otherText{}, nil }, web.Route{Access: web.Public(), ID: "x"})
+		},
+	} {
+		_, err := newServer(web.Config{}, &clock.Clock{}, register)
+		if err == nil || err.Error() != want {
+			t.Errorf("got  %v\nwant %s", err, want)
+		}
+	}
+	serve(t, web.Config{}, func(r *web.Router) {
+		otherInput[struct{ otherRow }](r)
+		r.Get("/x", func(context.Context, struct{}) (otherHidden, error) { return otherHidden{}, nil }, web.Route{Access: web.Public(), ID: "hidden"})
+	})
+}
+
+func otherInput[In any](r *web.Router) {
+	r.Post("/x", func(context.Context, In) (string, error) { return "", nil }, web.Route{Access: web.Public(), ID: "x"})
 }
 
 func compact(t *testing.T, document []byte) string {

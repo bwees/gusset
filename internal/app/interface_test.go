@@ -30,10 +30,8 @@ func TestAConstructorSelectsOneOfTwoComponents(t *testing.T) {
 func TestAFakeReplacesAnInterface(t *testing.T) {
 	selected := func(_ *disk, s *s3) storage { t.Error("the fake replaces this constructor"); return s }
 	for name, constructors := range map[string][]any{
-		"no component has the methods":           {newFiles},
-		"one component has the methods":          {newFiles, newDisk},
-		"a constructor returns the interface":    {newFiles, newDisk, newS3, selected},
-		"the component also needs the interface": {newFiles, func(storage) *s3 { return &s3{} }},
+		"one component has the methods":       {newFiles, newDisk},
+		"a constructor returns the interface": {newFiles, newDisk, newS3, selected},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fake := &memory{}

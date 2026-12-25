@@ -65,7 +65,7 @@ Without [`gusset.Tx`](database.md#use-a-transaction), the two writes are separat
 
 ## Keep jobs after a restart
 
-By default, jobs are in memory. A stop of the process loses the jobs that wait. Add one module to keep them in your database:
+By default, jobs are in memory. A stop of the process loses the jobs that wait, and the log says which ones. After a crash, there is no such line. Add one module to keep them in your database:
 
 ```go title="app/app.go"
 Modules: []gusset.Module{todo, web.Module(c.Web), river.Module(river.SQLite), session.Module[schema.Session](c.Session)},

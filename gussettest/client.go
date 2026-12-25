@@ -32,14 +32,14 @@ var (
 // Client is one browser or one program. It calls the routes without a network, keeps cookies, and has its own address.
 type Client struct {
 	t       testing.TB
-	handler http.Handler
+	handler server
 	header  http.Header
 	jar     http.CookieJar
 	address string
 	prefix  string
 }
 
-func newClient(t testing.TB, handler http.Handler) *Client {
+func newClient(t testing.TB, handler server) *Client {
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		t.Fatal(err)

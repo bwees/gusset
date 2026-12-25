@@ -51,13 +51,13 @@ The web server listens on a free port of `127.0.0.1`, also when your configurati
 | `With(name, value)`                     | A new client that also sends this header. It has no cookies.                                                                                                                                |
 | `Live(path)`                            | Opens a WebSocket connection to an endpoint for [live events](../guide/live-events.md)                                                                                                      |
 
-| Method of a live connection | What it does                                                                                |
-| --------------------------- | ------------------------------------------------------------------------------------------- |
-| `Events[T](name)`           | Returns all events with this name that the client received. `T` is the type of the data.    |
-| `Emit[Out](name, input)`    | Sends an event, and returns the output in the type that you give. A problem fails the test. |
-| `Fails(code, name, input)`  | Expects an error with this code, and returns it as `web.Problem`                            |
-| `Closed()`                  | Says if the server ended the connection                                                     |
-| `Close()`                   | Loses the connection, and waits for the hooks                                               |
+| Method of a live connection | What it does                                                                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Events[T](name)`           | Returns all events with this name that the client received. `T` is the type of the data. A name that the application never sends fails the test. |
+| `Emit[Out](name, input)`    | Sends an event, and returns the output in the type that you give. A problem fails the test.                                                      |
+| `Fails(code, name, input)`  | Expects an error with this code, and returns it as `web.Problem`                                                                                 |
+| `Closed()`                  | Says if the server ended the connection                                                                                                          |
+| `Close()`                   | Loses the connection, and waits for the hooks                                                                                                    |
 
 ## Background work
 
@@ -112,10 +112,12 @@ work gave up. If the test expects this, call GaveUp:
     payload: {"taskId":"0197a3b0-6f1e-7c55-a3c1-0242ac120002"}
 ```
 
-| Mistake                                    | Message                                                                                                                                                         |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A handler does not end                     | `work is not done after 10s: events.MailAssignee`                                                                                                               |
-| The input does not have the ID of the path | `POST /tasks/{id}: struct {} has no field with the tag path:"id"`                                                                                               |
-| A fake that nothing uses                   | `nothing uses the fake todotest.Mailer. Only an interface parameter of a constructor can get a fake. The application has these interfaces: repositories.Mailer` |
-| A wrong configuration                      | `the configuration of the test is not correct: MIN_WORKERS must not be above MAX_WORKERS`                                                                       |
-| No such component                          | `the application has no component *repositories.TaskRepository`                                                                                                 |
+| Mistake                                          | Message                                                                                                                                                         |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A handler does not end                           | `work is not done after 10s: events.MailAssignee`                                                                                                               |
+| The input does not have the ID of the path       | `POST /tasks/{id}: struct {} has no field with the tag path:"id"`                                                                                               |
+| A fake that nothing uses                         | `nothing uses the fake todotest.Mailer. Only an interface parameter of a constructor can get a fake. The application has these interfaces: repositories.Mailer` |
+| A wrong configuration                            | `the configuration of the test is not correct: MIN_WORKERS must not be above MAX_WORKERS`                                                                       |
+| A live event that the application does not have  | `the application has no live event "NotificationCreatd". It has: NotificationCreated`                                                                           |
+| A fake for an interface without a real component | `services.TaskService needs repositories.Mailer, and no component has its methods. Add the constructor of one that has them`                                    |
+| No such component                                | `the application has no component *repositories.TaskRepository`                                                                                                 |

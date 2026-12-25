@@ -14,6 +14,19 @@ const minimum, maximum = "minimum", "maximum"
 
 var checks = []string{minimum, maximum, "multipleOf", "minLength", "maxLength", "pattern", "format", "minItems", "maxItems", "uniqueItems"}
 
+// otherRules are the tags for rules in other libraries.
+var otherRules = []string{"validate", "valid", "binding", "min", "max"}
+
+// CheckOtherRules returns an error for a rule that would have no effect.
+func CheckOtherRules(field string, tags reflect.StructTag) error {
+	for _, tag := range otherRules {
+		if _, found := tags.Lookup(tag); found {
+			return fmt.Errorf("%s has the tag %q, and gusset does not read it. Use a tag such as minLength or minimum", field, tag)
+		}
+	}
+	return nil
+}
+
 // CheckTags checks a value that does not come from a request, such as an environment variable, with the tags of an input. It
 // panics for a wrong tag.
 func CheckTags(f reflect.StructField, v reflect.Value) []string {
