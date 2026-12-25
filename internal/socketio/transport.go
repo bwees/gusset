@@ -82,7 +82,7 @@ func (c *Connection) write(socket *websocket.Conn, frame []byte) error {
 	ctx, cancel := context.WithTimeout(c.ctx, c.server.opts.WriteTimeout)
 	defer cancel()
 	err := socket.Write(ctx, websocket.MessageText, frame)
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) { // c.ctx can be at its end too, because the failed write ends the read
 		c.tooSlow()
 	}
 	return err

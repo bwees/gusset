@@ -70,11 +70,16 @@ func (c *Connection) open(upgrades ...string) []byte {
 }
 
 func (c *Connection) tooSlow() {
-	if c.ctx.Err() == nil {
-		slog.WarnContext(c.ctx, "live connection closed", "reason", "the client is too slow")
-		c.server.opts.OnSlow()
-	}
+	slog.WarnContext(c.ctx, "live connection closed", "reason", "the client is too slow")
+	c.server.opts.OnSlow()
 	c.cancel()
+}
+
+// tooMany is for a full queue. The queue of a closed connection can also be full, because nobody reads it.
+func (c *Connection) tooMany() {
+	if c.ctx.Err() == nil {
+		c.tooSlow()
+	}
 }
 
 // enqueue never blocks.
@@ -82,7 +87,7 @@ func (c *Connection) enqueue(frame []byte) {
 	select {
 	case c.queue <- frame:
 	default:
-		c.tooSlow()
+		c.tooMany()
 	}
 }
 
@@ -94,7 +99,7 @@ func (c *Connection) deliver(frame []byte) {
 	case len(c.held) < cap(c.queue):
 		c.held = append(c.held, frame)
 	default:
-		c.tooSlow()
+		c.tooMany()
 	}
 }
 
