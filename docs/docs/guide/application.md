@@ -143,7 +143,7 @@ func NewAttachmentRepository(c config.Config) *AttachmentRepository {
 func (r *AttachmentRepository) OnStart(context.Context) error { return os.MkdirAll(r.folder, 0o700) }
 ```
 
-gusset finds `OnStart` by its name, as it finds `RegisterRoutes`, `Migrate` and others. You do not register the component. [Interfaces](../reference/interfaces.md) has the complete list of these methods. A wrong signature stops the startup, and so does an unknown name that starts with `Register`. Without this check, the method does nothing, and nobody sees it.
+gusset finds `OnStart` by its name, as it finds `RegisterRoutes`, `Migrate` and others. You do not register the component. [Interfaces](../reference/interfaces.md) has the complete list of these methods. A wrong signature or a wrong name stops the startup, because no other method has a reason to take a `*web.Router`. Without this check, the method does nothing, and nobody sees it.
 
 If you need the time, ask for `*gusset.Clock` and do not call `time.Now`. A [test](testing-background-work.md#move-the-time) can then move the time.
 

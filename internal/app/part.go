@@ -50,7 +50,12 @@ func (m Method) signature() string {
 	return m.name() + strings.TrimPrefix(m.want.Method(0).Type.String(), "func")
 }
 
-const registerPrefix = "Register"
+// sameArgument reports whether a method has only the argument of m, such as *web.Router. No other method has a reason to take it.
+// The methods of the lifecycle take a context, which is not a pointer.
+func (m Method) sameArgument(method reflect.Type) bool {
+	want := m.want.Method(0).Type
+	return want.NumIn() == 1 && want.In(0).Kind() == reflect.Pointer && method.NumIn() == 2 && method.In(1) == want.In(0) // In(0) is the receiver
+}
 
 // callMethods checks the methods of each component, and calls them for the parts.
 func (a *App) callMethods(parts []Part) error {
@@ -87,9 +92,10 @@ func checkMethods(t reflect.Type, public []Method) error {
 	var errs []error
 	for found := range all.Methods() {
 		at := slices.IndexFunc(public, func(m Method) bool { return m.name() == found.Name })
+		misnamed := slices.IndexFunc(public, func(m Method) bool { return m.sameArgument(found.Type) && !all.Implements(m.want) })
 		switch {
-		case at < 0 && strings.HasPrefix(found.Name, registerPrefix):
-			errs = append(errs, fmt.Errorf("%s.%s: unknown method. %s", short(t), found.Name, suggest(found.Name, public)))
+		case at < 0 && misnamed >= 0:
+			errs = append(errs, fmt.Errorf("gusset does not call %s.%s. Rename it to %s", short(t), found.Name, public[misnamed].name()))
 		case at < 0:
 		case !all.Implements(public[at].want):
 			errs = append(errs, fmt.Errorf("%s.%s has the wrong signature. Change it to %s", short(t), found.Name, public[at].signature()))
@@ -98,19 +104,4 @@ func checkMethods(t reflect.Type, public []Method) error {
 		}
 	}
 	return errors.Join(errs...)
-}
-
-// suggest finds the method that a person perhaps wanted.
-func suggest(name string, public []Method) string {
-	var known []string
-	for _, m := range public {
-		if !strings.HasPrefix(m.name(), registerPrefix) {
-			continue
-		}
-		known = append(known, m.name())
-		if strings.EqualFold(strings.TrimSuffix(name, "s"), strings.TrimSuffix(m.name(), "s")) {
-			return "Did you mean " + m.name() + "?"
-		}
-	}
-	return "The modules of this application use: " + list(known, "none")
 }
