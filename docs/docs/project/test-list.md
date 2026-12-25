@@ -64,6 +64,7 @@ Tested:
 - Your own codes, the text of an internal error, a panic, the timeout, and unknown routes and methods.
 - Trusted and untrusted proxies.
 - `WEB_ORIGINS`: a change, a preflight request and a refused request, from an origin in the list and from others. A wrong scheme and wrong values. A WebSocket from each of them. `*` with a token, with a cookie, and without a sign-in.
+- A body that never arrives, for each kind of route and for the health checks. A client that stops reading a file or bytes, a slow client that gets all of it, a handler with its own limit, and a slow handler.
 - The rate limit: each address, IPv6 networks, `Retry-After`, the time after which a request is free, and a sign-in with six wrong passwords.
 - The files of the web application, the fallback for each kind of `Accept`, the compressed files and the cache headers. A command without the files.
 - No path in the log: a route, a plain handler with a panic, a stream that fails, and an unknown path.

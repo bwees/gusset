@@ -8,6 +8,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"os"
 	"path"
 	"reflect"
 	"slices"
@@ -17,10 +18,7 @@ import (
 	"github.com/bwees/gusset/apperr"
 )
 
-const (
-	bodyTimeout   = 30 * time.Second
-	uploadTimeout = 60 * time.Second // without one byte
-)
+const uploadTimeout = 60 * time.Second // without one byte
 
 // ErrJSON is a body that is not JSON.
 var ErrJSON = errors.New("the body is not valid JSON")
@@ -32,7 +30,7 @@ func (e *ContentTypeError) Error() string { return "the body must be " + e.Want 
 
 // Read fills target, a pointer to the struct. user is nil when nobody is signed in. A body with more than maxBody bytes is an
 // *http.MaxBytesError.
-func (s *Shape) Read(w http.ResponseWriter, r *http.Request, user any, maxBody int64, target any) error {
+func (s *Shape) Read(w http.ResponseWriter, r *http.Request, user any, maxBody int64, timeout time.Duration, target any) error {
 	v := reflect.ValueOf(target).Elem()
 	s.setUser(v, user)
 	for _, f := range s.resolvers {
@@ -55,7 +53,7 @@ func (s *Shape) Read(w http.ResponseWriter, r *http.Request, user any, maxBody i
 		v.FieldByIndex(s.upload).Set(reflect.ValueOf(&upload{body, http.NewResponseController(w)}))
 	}
 	if len(s.body) > 0 {
-		raw, err := readBody(w, r, maxBody)
+		raw, err := readBody(w, r, maxBody, timeout)
 		if err != nil {
 			return err
 		}
@@ -85,9 +83,9 @@ func (s *Shape) setUser(v reflect.Value, user any) {
 }
 
 // readBody returns an empty object for a request without a body.
-func readBody(w http.ResponseWriter, r *http.Request, maxBody int64) ([]byte, error) {
+func readBody(w http.ResponseWriter, r *http.Request, maxBody int64, timeout time.Duration) ([]byte, error) {
 	deadline := http.NewResponseController(w)
-	_ = deadline.SetReadDeadline(time.Now().Add(bodyTimeout))
+	_ = deadline.SetReadDeadline(time.Now().Add(timeout))
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 	if err != nil {
 		return nil, err
@@ -237,7 +235,9 @@ type upload struct {
 func (u *upload) Read(p []byte) (int, error) {
 	_ = u.deadline.SetReadDeadline(time.Now().Add(uploadTimeout))
 	n, err := u.Reader.Read(p)
-	_ = u.deadline.SetReadDeadline(time.Time{})
+	if !errors.Is(err, os.ErrDeadlineExceeded) { // net/http tries to read the rest again
+		_ = u.deadline.SetReadDeadline(time.Time{})
+	}
 	return n, err
 }
 

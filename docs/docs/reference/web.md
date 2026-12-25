@@ -130,15 +130,18 @@ The result of the sign-in function decides the response:
 
 ## Limits
 
-| Limit                                             | Default                                                               | Change    |
-| ------------------------------------------------- | --------------------------------------------------------------------- | --------- |
-| JSON body                                         | 10 MB                                                                 | `MaxBody` |
-| Time to read the headers                          | 10 s                                                                  | No        |
-| Time to read a JSON body                          | 30 s                                                                  | No        |
-| Upload                                            | No limit, while a byte arrives each 60 s                              | No        |
-| Part of an [upload in parts](../guide/uploads.md) | The same. A new request waits at most 20 s for the end of an old one. | No        |
-| Time for the handler                              | 60 s, and none for streams                                            | `Timeout` |
+| Limit                                             | Default                                                               | Change              |
+| ------------------------------------------------- | --------------------------------------------------------------------- | ------------------- |
+| JSON body                                         | 10 MB                                                                 | `MaxBody`           |
+| Time to read the headers                          | 10 s                                                                  | No                  |
+| Time to read a JSON body                          | 30 s                                                                  | `WEB_READ_TIMEOUT`  |
+| Time in which a client must read each 64 KB       | 30 s                                                                  | `WEB_WRITE_TIMEOUT` |
+| Upload                                            | No limit, while a byte arrives each 60 s                              | No                  |
+| Part of an [upload in parts](../guide/uploads.md) | The same. A new request waits at most 20 s for the end of an old one. | No                  |
+| Time for the handler                              | 60 s, and none for streams                                            | `Timeout`           |
 
+- After `WEB_READ_TIMEOUT` or `WEB_WRITE_TIMEOUT`, gusset closes the connection. A long download has no other limit.
+- A [normal handler](../guide/routes.md#use-a-normal-http-handler) can set its own limits with `http.ResponseController`. gusset then does not change them.
 - If the handler returns the error of its `ctx` after the time limit, the client gets the code `timeout`.
 - For a rate limit, an IPv6 client is its network (`/64`), because one client has many addresses.
 
@@ -170,6 +173,8 @@ If the client accepts gzip, gusset compresses JSON and JSON lines of 1 KB or mor
 | `WEB_ADDRESS`         | The variable [`PORT`](variables-and-commands.md#variables), then the field `Port`, and then `:8080` | Where the server listens                                                                                                                                                                            |
 | `WEB_TRUSTED_PROXIES` | None                                                                                                | [Your proxies](../operate/proxy.md), such as `172.18.0.0/16`                                                                                                                                        |
 | `WEB_ORIGINS`         | None                                                                                                | [Other origins](../guide/web-application.md#use-a-different-origin) that can use the API, such as `https://app.example.com`. `*` is all origins. Capital letters and a default port have no effect. |
+| `WEB_READ_TIMEOUT`    | `30s`                                                                                               | The time to read a JSON body, and how long another body can stop. An upload has its own [limit](#limits).                                                                                           |
+| `WEB_WRITE_TIMEOUT`   | `30s`                                                                                               | The time in which a client must read each 64 KB of its response                                                                                                                                     |
 
 Two fields have no variable. Set them in your code, before you call `web.Module(c.Web)`:
 
