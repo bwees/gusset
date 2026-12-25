@@ -27,7 +27,7 @@ A [component](../guide/application.md) is a struct in a layer. It has no require
 | `OnStop(ctx context.Context) error` | At the shutdown, after the last request and job |
 | `Close() error` | After each `OnStop`, if the component has no `OnStop` |
 
-A wrong signature stops the startup, and so does an unknown name that starts with `Register`. `Close` is the exception: your component can have a different method with this name.
+A wrong signature stops the startup. So does a wrong name, if the method has only a `*web.Router`, a `*gusset.Handlers` or a different parameter of a `Register` method. A component that also has the correct method can have such a helper. `Close` is the exception: your component can have a different method with this name.
 
 ## What you call in a Register method
 
@@ -123,7 +123,7 @@ Jobs, events and outputs are normal structs without required fields. The user ty
 | `session.Module` without its repository | `session.Sessions[schema.Session] needs session.Store[schema.Session], and no component has its methods. Add the constructor of one that has them` |
 | Two components have the methods of the interface | `services.FileService needs repositories.Storage, and 2 components have its methods: repositories.DiskStorage, repositories.S3Storage. Add a constructor that returns repositories.Storage` |
 | Two components need each other | `services.A needs providers.B needs providers.C needs services.A. Remove one of these parameters` |
-| Wrong method name | `services.ProjectService.RegisterHandler: unknown method. Did you mean RegisterHandlers?` |
+| Wrong method name | `gusset does not call services.ProjectService.RegisterHandler. Rename it to RegisterHandlers` |
 | Wrong signature | `services.ProjectService.OnStart has the wrong signature. Change it to OnStart(context.Context) error` |
 | A struct and not a pointer, with a method on the pointer | `services.ProjectService.RegisterRoutes needs a pointer. Return *services.ProjectService from the constructor` |
 | Two constructors for one type | `modules "todo" and "admin" both build *services.ProjectService. Remove one` |

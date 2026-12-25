@@ -24,7 +24,8 @@ type (
 	byValue     struct{}
 	stopsWrong  struct{}
 	ticket      struct{}
-	listens     struct{}
+	helps       struct{ notes }
+	orm         struct{}
 )
 
 func newServer() *server { return &server{journal: &journal{}} }
@@ -41,9 +42,10 @@ func (s *server) Stop(context.Context) error  { return s.add("stop server") }
 
 func (*notes) RegisterRoutes(r *router)       { r.routes = append(r.routes, "/notes") }
 func (*notes) Save()                          {}
-func (*typingError) RegisterRoute(*router)    {}
+func (*typingError) Routes(*router)           {}
 func (*wrongType) RegisterRoutes(router)      {}
-func (*listens) RegisterLive()                {}
+func (*helps) AddFiles(*router)               {}
+func (*orm) RegisterModel(...any)             {}
 func (*byValue) RegisterRoutes(*router)       {}
 func (*stopsWrong) OnStop() error             { return nil }
 func (*ticket) Save(context.Context) error    { return nil }
@@ -68,8 +70,9 @@ func TestTheErrorsOfTheMethods(t *testing.T) {
 		constructors []any
 		want         string
 	}{
-		"an unknown name":        {[]any{func() *typingError { return &typingError{} }}, "app_test.typingError.RegisterRoute: unknown method. Did you mean RegisterRoutes?"},
-		"a method of no module":  {[]any{func() *listens { return &listens{} }}, "app_test.listens.RegisterLive: unknown method. The modules of this application use: RegisterRoutes"},
+		"a wrong name":           {[]any{func() *typingError { return &typingError{} }}, "gusset does not call app_test.typingError.Routes. Rename it to RegisterRoutes"},
+		"one more method":        {[]any{func() *helps { return &helps{} }}, ""},
+		"a method of a library":  {[]any{func() *orm { return &orm{} }}, ""},
 		"a wrong signature":      {[]any{func() *wrongType { return &wrongType{} }}, signature},
 		"a wrong OnStop":         {[]any{func() *stopsWrong { return &stopsWrong{} }}, "app_test.stopsWrong.OnStop has the wrong signature. Change it to OnStop(context.Context) error"},
 		"a struct, no pointer":   {[]any{func() byValue { return byValue{} }}, "app_test.byValue.RegisterRoutes needs a pointer. Return *app_test.byValue from the constructor"},
