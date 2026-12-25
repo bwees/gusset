@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bwees/gusset/internal/tx"
+
 	"github.com/coder/websocket"
 )
 
@@ -68,6 +70,8 @@ type Options struct {
 	CheckInterval time.Duration
 	// Queue is the number of events that wait for one slow client before its connection closes.
 	Queue int
+	// OnSlow runs when a connection closes because its client is too slow.
+	OnSlow func()
 }
 
 // Refusal is the answer to a client that must not connect. The client gets it in connect_error and does not try again.
@@ -111,6 +115,9 @@ func New(opts Options) *Server {
 	opts.WriteTimeout = cmp.Or(opts.WriteTimeout, defaultWriteTimeout)
 	opts.CheckInterval = cmp.Or(opts.CheckInterval, defaultCheckInterval)
 	opts.Queue = cmp.Or(opts.Queue, defaultQueue)
+	if opts.OnSlow == nil {
+		opts.OnSlow = func() {}
+	}
 	if len(opts.Transports) == 0 {
 		opts.Transports = []string{Polling, WebSocket}
 	}
@@ -132,7 +139,7 @@ func CheckName(event string) error {
 	return nil
 }
 
-// Send gives an event to each connection that is in at least one of the rooms.
+// Send gives an event to each connection that is in at least one of the rooms, after the commit of the transaction in ctx.
 func (s *Server) Send(ctx context.Context, rooms []string, event string, data any) error {
 	if len(rooms) == 0 {
 		return nil
@@ -165,7 +172,7 @@ func (s *Server) Disconnect(ctx context.Context, rooms []string) error {
 
 func (s *Server) broadcast(ctx context.Context, m message) error {
 	if s.opts.Broadcaster == nil {
-		s.deliver(m)
+		tx.AfterCommit(ctx, func() { s.deliver(m) })
 		return nil
 	}
 	encoded, err := json.Marshal(m)

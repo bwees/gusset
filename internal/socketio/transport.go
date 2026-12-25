@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -80,7 +81,11 @@ func (c *Connection) upgrade(socket *websocket.Conn) bool {
 func (c *Connection) write(socket *websocket.Conn, frame []byte) error {
 	ctx, cancel := context.WithTimeout(c.ctx, c.server.opts.WriteTimeout)
 	defer cancel()
-	return socket.Write(ctx, websocket.MessageText, frame)
+	err := socket.Write(ctx, websocket.MessageText, frame)
+	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) { // c.ctx can be at its end too, because the failed write ends the read
+		c.tooSlow()
+	}
+	return err
 }
 
 // poll answers with all packets that wait, or with the first one that comes.
@@ -119,6 +124,9 @@ func (c *Connection) poll(w http.ResponseWriter, r *http.Request) {
 	_ = control.SetWriteDeadline(time.Now().Add(c.server.opts.WriteTimeout))
 	err := errors.Join(writePayload(w, bytes.Join(frames, []byte(separator))), control.Flush())
 	_ = control.SetWriteDeadline(time.Time{})
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		c.tooSlow()
+	}
 	if isLast(frame) || err != nil {
 		c.cancel()
 	}

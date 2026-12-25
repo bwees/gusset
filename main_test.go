@@ -232,7 +232,7 @@ func TestARunningServer(t *testing.T) {
 		`http_server_request_duration_seconds_count{http_request_method="POST",http_response_status_code="204",http_route="/api/work"} 1`,
 		`http_server_request_duration_seconds_count{http_request_method="GET",http_response_status_code="404",http_route="none"} 1`,
 		`gusset_job_duration_seconds_count{handler="gusset_test.work",result="done"} 1`,
-		`gusset_live_connections 0`, `go_goroutines `,
+		`gusset_live_connections 0`, `gusset_live_slow_clients_total 0`, `go_goroutines `,
 	} {
 		if !strings.Contains(metrics, want) {
 			t.Errorf("no %s in\n%s", want, metrics)

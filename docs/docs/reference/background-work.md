@@ -106,15 +106,15 @@ A `gusset.GaveUp` has the fields `ID`, `Handler`, `Payload`, `Error`, `Attempts`
 
 ## Limits of live events
 
-| Limit                                     | Default                        | At the limit                                                                                                                         | Field of `web.Config.Live`    |
-| ----------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
-| Events that wait for one slow client      | 256                            | The server closes that connection. Other clients do not wait.                                                                        | `Queue`                       |
-| Time to write one event                   | 10 s                           | The server closes the connection                                                                                                     | `WriteTimeout`                |
-| Ping interval and timeout                 | 25 s and 20 s, as in Socket.IO | The server closes the connection                                                                                                     | `PingInterval`, `PingTimeout` |
-| Time between two checks of the sign-in    | 5 minutes                      | The server does the sign-in again                                                                                                    | `CheckInterval`               |
-| JSON of one event                         | 1 MB                           | With `broadcast.Postgres()`, `Publish` returns an error, and the transaction rolls back. With one process, gusset writes a log line. | None                          |
-| Packet from a client                      | 16 KB                          | The server closes the connection                                                                                                     | None                          |
-| Time of a function of `On`, and of a hook | 10 s                           | Its `ctx` ends                                                                                                                       | None                          |
+| Limit                                     | Default                        | At the limit                                                  | Field of `web.Config.Live`    |
+| ----------------------------------------- | ------------------------------ | ------------------------------------------------------------- | ----------------------------- |
+| Events that wait for one slow client      | 256                            | The server closes that connection. Other clients do not wait. | `Queue`                       |
+| Time to write one event                   | 10 s                           | The server closes the connection                              | `WriteTimeout`                |
+| Ping interval and timeout                 | 25 s and 20 s, as in Socket.IO | The server closes the connection                              | `PingInterval`, `PingTimeout` |
+| Time between two checks of the sign-in    | 5 minutes                      | The server does the sign-in again                             | `CheckInterval`               |
+| JSON of one event                         | 1 MB                           | `Publish` returns an error, and the transaction rolls back    | None                          |
+| Packet from a client                      | 16 KB                          | The server closes the connection                              | None                          |
+| Time of a function of `On`, and of a hook | 10 s                           | Its `ctx` ends                                                | None                          |
 
 ## Connection errors of live events
 

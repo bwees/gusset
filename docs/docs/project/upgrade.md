@@ -37,6 +37,8 @@ Before version 1, a change that breaks applications increases the second number:
 
 > **The log has the jobs in memory that a stop loses.** _No message._ It is one line with the level `warn`.
 
+> **`Publish` returns an error for a live event that is too large.** _An error of `Publish`._ With one process, the event was lost, and only the log had a line.
+
 ## To 0.3.0
 
 Stop the old version before you start the new one, or accept this effect: while both run, a live event reaches only the clients of its own version.

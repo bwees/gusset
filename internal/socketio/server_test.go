@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -465,7 +466,8 @@ func TestTheServerCloses(t *testing.T) {
 
 func TestASlowClientDoesNotStopTheOthers(t *testing.T) {
 	onEach(t, func(t *testing.T, transport string) {
-		opts, lines := hooks(socketio.Options{Queue: 4, WriteTimeout: time.Minute})
+		var slow atomic.Int32
+		opts, lines := hooks(socketio.Options{Queue: 4, WriteTimeout: time.Minute, OnSlow: func() { slow.Add(1) }})
 		s, server := start(t, opts)
 		server.Start() // a real network, because the one in memory has no limit for its buffers
 		connect(t, server, transport, "slow")
@@ -482,8 +484,53 @@ func TestASlowClientDoesNotStopTheOthers(t *testing.T) {
 			fast.expect(`42["Large","` + large + `"]`)
 		}
 		wantLines(t, lines, "join fast fast", "join fast session-of-fast", "leave slow session-of-slow", "leave slow slow")
+		if got := slow.Load(); got != 1 {
+			t.Errorf("%d slow clients, want 1", got)
+		}
 	})
 }
+
+func TestAClientThatDoesNotReadInTimeIsSlow(t *testing.T) {
+	onEach(t, func(t *testing.T, transport string) {
+		slow := make(chan struct{}, 2)
+		s, server := start(t, socketio.Options{WriteTimeout: 50 * time.Millisecond, OnSlow: func() { slow <- struct{}{} }})
+		server.Start() // a real network, because the one in memory has no limit for its buffers
+		c := connect(t, server, transport, "ann")
+		for range 100 { // more than the buffers of the network, and less than the queue
+			if err := s.Send(t.Context(), []string{"ann"}, "Large", strings.Repeat("x", socketio.MaxEvent/2)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if c, ok := c.wire.(*polling); ok {
+			fill := func() {
+				for range 300 { // more than the queue
+					send(t, s, "Small", "ann")
+				}
+			}
+			s.ServeHTTP(stuck{httptest.NewRecorder(), fill}, httptest.NewRequestWithContext(t.Context(), http.MethodGet, c.url, nil))
+		}
+		select {
+		case <-slow:
+		case <-time.After(wait):
+			t.Error("the client is not slow")
+		}
+		if err := s.Close(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if len(slow) != 0 {
+			t.Error("one connection counts two times")
+		}
+	})
+}
+
+// stuck is the response to a client that does not read.
+type stuck struct {
+	*httptest.ResponseRecorder
+	duringWrite func()
+}
+
+func (s stuck) Write([]byte) (int, error)      { s.duringWrite(); return 0, os.ErrDeadlineExceeded }
+func (stuck) SetWriteDeadline(time.Time) error { return nil }
 
 func TestAClientThatDoesNotAnswerAPingIsClosed(t *testing.T) {
 	onEach(t, func(t *testing.T, transport string) {

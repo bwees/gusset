@@ -24,6 +24,7 @@ const (
 	requestDuration = "http_server_request_duration_seconds"
 	jobDuration     = "gusset_job_duration_seconds"
 	liveConnections = "gusset_live_connections"
+	liveSlow        = "gusset_live_slow_clients_total"
 	noRoute         = "none"
 
 	path        = "/metrics"
@@ -35,6 +36,7 @@ type Metrics struct {
 	Registry *prometheus.Registry
 	requests *prometheus.HistogramVec
 	jobs     *prometheus.HistogramVec
+	slow     prometheus.Counter
 }
 
 // New makes a registry of its own, because one process can have more than one application, as in tests.
@@ -45,8 +47,9 @@ func New() *Metrics {
 			[]string{"http_request_method", "http_route", "http_response_status_code"}),
 		jobs: prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: jobDuration, Help: "Time of one attempt.", Buckets: []float64{.01, .1, 1, 10, 60, 600, 3600}},
 			[]string{"handler", "result"}),
+		slow: prometheus.NewCounter(prometheus.CounterOpts{Name: liveSlow, Help: "Live connections that closed because the client was too slow."}),
 	}
-	m.Registry.MustRegister(m.requests, m.jobs, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	m.Registry.MustRegister(m.requests, m.jobs, m.slow, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	return m
 }
 
@@ -63,6 +66,9 @@ func (m *Metrics) WatchLive(connections func() int) {
 	m.Registry.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: liveConnections, Help: "Browsers that are connected now."},
 		func() float64 { return float64(connections()) }))
 }
+
+// SlowClient records a live connection that closed because its client was too slow.
+func (m *Metrics) SlowClient() { m.slow.Inc() }
 
 var (
 	jobsWaiting = prometheus.NewDesc("gusset_jobs_waiting", "Jobs that wait now.", []string{"handler"}, nil)

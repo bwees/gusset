@@ -98,7 +98,7 @@ func newServer(c Config, clk *clock.Clock, info process.Info, bus *events.Bus, c
 	c.ReadTimeout, c.WriteTimeout = cmp.Or(c.ReadTimeout, readTimeout), cmp.Or(c.WriteTimeout, writeTimeout)
 	document := schema.NewDocument(info.Name, process.Version())
 	inputs := newInputs(document)
-	live := &endpoints{bus: bus, counts: counts, events: map[string]reflect.Type{}}
+	live := &endpoints{bus: bus, counts: counts, events: map[string]reflect.Type{}, onSlow: m.SlowClient}
 	s := &server{
 		config: c, info: info, metrics: m, document: document,
 		inputs: inputs, middleware: &Middleware{}, live: live,
