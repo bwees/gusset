@@ -2,39 +2,88 @@
 
 # gusset
 
-A Go framework for web servers with background work. An application is a list of constructors, and gusset does the rest: routes with validation and OpenAPI, events, jobs, schedules, live events, commands, logs, metrics and a test kit.
+gusset is a batteries-included Go framework for web servers and APIs.
+
+You organize your application into [modules and layers](docs/docs/guide/application.md). gusset injects dependencies through Go constructors and checks your rules for each layer at startup.
+For example, you can let controllers use services and reserve database access for repositories.
+
+## What gusset includes
+
+| Area | Guides |
+| --- | --- |
+| HTTP APIs | [Routes](docs/docs/guide/routes.md), [input validation](docs/docs/guide/input.md), [errors](docs/docs/guide/errors.md), [OpenAPI](docs/docs/guide/api-document.md) |
+| User access | [Sessions](docs/docs/guide/sessions.md), [sign-in and permissions](docs/docs/guide/sign-in.md) |
+| Background work | [Jobs](docs/docs/guide/background-work.md), [events](docs/docs/guide/events.md), [schedules](docs/docs/guide/schedules.md) |
+| Web applications | [Static files](docs/docs/guide/web-application.md), [live events](docs/docs/guide/live-events.md), [uploads](docs/docs/guide/uploads.md) |
+| Operations | [Configuration](docs/docs/guide/configuration.md), [commands](docs/docs/guide/commands.md), [logs, metrics and health checks](docs/docs/guide/observability.md) |
+| Tests | [Application test kit](docs/docs/guide/testing.md) |
+
+## Quick start
+
+Use Go 1.27 or later. In an empty directory, run these commands.
+
+```sh
+go mod init example.com/hello
+go get github.com/bwees/gusset/web
+```
+
+Save this server as `main.go`.
 
 ```go
-func New(c Config) gusset.App {
-	return gusset.App{Modules: []gusset.Module{web.Module(c.Web), {Name: "notes", Layers: gusset.Layers{
-		"controller": {NewNoteController},
-		"service":    {NewNoteService},
-		"repository": {NewNoteRepository},
-		"database":   {Open, NewTables},
-	}}}}
+package main
+
+import (
+	"context"
+
+	"github.com/bwees/gusset"
+	"github.com/bwees/gusset/web"
+)
+
+type Hello struct{}
+
+type Guest struct {
+	Name string `path:"name"`
+}
+
+func (Hello) Greet(ctx context.Context, guest Guest) (string, error) {
+	return "Hello, " + guest.Name, nil
+}
+
+func (h Hello) RegisterRoutes(r *web.Router) {
+	r.Get("/hello/{name}", h.Greet, web.Route{Access: web.Public()})
+}
+
+func New(c web.Config) gusset.App {
+	return gusset.App{Modules: []gusset.Module{
+		web.Module(c),
+		{Name: "hello", Layers: gusset.Layers{
+			"controller": {func() Hello { return Hello{} }},
+		}},
+	}}
 }
 
 func main() { gusset.Main(New) }
 ```
 
-## Start
+Start the server with `go run .`. Send a request from another terminal.
 
-```sh
-go get github.com/bwees/gusset
+```console
+$ curl localhost:8080/api/hello/Ada
+"Hello, Ada"
 ```
 
-- [First application](docs/docs/guide/getting-started.md)
-- [Move an existing application](docs/docs/guide/move.md)
-- [Two examples](example): `notes` is the tutorial, and `todo` has a sign-in, jobs, events, live events and commands.
-- [All documentation](https://bwees.github.io/gusset/)
+## Next steps
+
+- [Build the notes server](docs/docs/guide/getting-started.md) with SQLite and a background job.
+- [Start a new project with the bwees/stack template](docs/docs/project/template.md).
+- [Move a Go server to gusset](docs/docs/guide/move.md) one controller at a time.
+- [Read the documentation](https://bwees.github.io/gusset/).
 
 ## Work on gusset
 
 ```sh
 mise run test
 mise run lint
-pnpm --dir docs install && mise run docs # http://localhost:3005/gusset/
-GUSSET_TEST_POSTGRES='postgres://postgres@localhost/postgres?sslmode=disable' mise run test
+pnpm --dir docs install
+mise run docs
 ```
-
-A page of the documentation is a promise, and each promise has a test. The tests also compare the code, the messages and the tutorial on the pages with the source.
