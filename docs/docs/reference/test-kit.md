@@ -32,12 +32,13 @@ The configuration comes from these steps:
 
 The web server listens on a free port of `127.0.0.1`, also when your configuration has a different one. Tests can thus run at the same time.
 
-| Method of `App`          | What it does                                                                                               |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `Get[T]()`               | Returns a component, such as `*repositories.TaskRepository`                                                |
-| `Command(name, args...)` | Runs a command, and returns its output without the last line end, and its error                            |
-| `URL()`                  | Returns the address of the running server, for a protocol that a client does not have, such as a WebSocket |
-| `Visitor()`              | Returns a new client that is not signed in, with its own address                                           |
+| Method of `App`          | What it does                                                                                                          |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `Get[T]()`               | Returns a component, such as `*repositories.TaskRepository`                                                           |
+| `Command(name, args...)` | Runs a command, and returns its output without the last line end, and its error                                       |
+| `URL()`                  | Returns the address of the running server, for a protocol that a client does not have, such as a WebSocket            |
+| `StopRequested()`        | Says if the application asked for a [stop](../operate/deploy.md#stop-from-your-code). In a test, it continues to run. |
+| `Visitor()`              | Returns a new client that is not signed in, with its own address                                                      |
 
 ## Requests
 

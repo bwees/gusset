@@ -69,6 +69,7 @@ func (c everyMethod) RegisterHandlers(h *gusset.Handlers) {
 	options := gusset.HandlerOptions{Name: "name", Attempts: 1, Timeout: time.Minute, Workers: 1, WritesOnce: false}
 	h.Job(c.onJob, options)
 	h.Event(c.onEvent)
+	h.AnyEvent(c.onAnyEvent)
 	h.EventEverywhere(c.onEvent)
 	h.Schedule("0 7 * * *", c.task)
 	h.Every(time.Hour, c.sweep)
@@ -80,15 +81,16 @@ func (everyMethod) RegisterCommands(c *gusset.Commands) {
 	c.Add("name", "help", func(ctx context.Context, in arguments) (string, error) { return "", nil })
 }
 
-func (everyMethod) onJob(ctx context.Context, j job) error     { return nil }
-func (everyMethod) onEvent(ctx context.Context, e event) error { return nil }
-func (everyMethod) task(ctx context.Context) error             { return nil }
-func (everyMethod) otherTask(ctx context.Context) error        { return nil }
-func (everyMethod) sweep(ctx context.Context) error            { return nil }
-func (everyMethod) Migrate(ctx context.Context) error          { return nil }
-func (everyMethod) OnStart(ctx context.Context) error          { return nil }
-func (everyMethod) OnStop(ctx context.Context) error           { return nil }
-func (everyMethod) Close() error                               { return nil }
+func (everyMethod) onJob(ctx context.Context, j job) error          { return nil }
+func (everyMethod) onEvent(ctx context.Context, e event) error      { return nil }
+func (everyMethod) onAnyEvent(ctx context.Context, event any) error { return nil }
+func (everyMethod) task(ctx context.Context) error                  { return nil }
+func (everyMethod) otherTask(ctx context.Context) error             { return nil }
+func (everyMethod) sweep(ctx context.Context) error                 { return nil }
+func (everyMethod) Migrate(ctx context.Context) error               { return nil }
+func (everyMethod) OnStart(ctx context.Context) error               { return nil }
+func (everyMethod) OnStop(ctx context.Context) error                { return nil }
+func (everyMethod) Close() error                                    { return nil }
 
 func TestInterfacesOfThePage(t *testing.T) {
 	a := gusset.App{Modules: []gusset.Module{web.Module(web.Config{}), {Name: "test", Layers: gusset.Layers{"all": {func() everyMethod { return everyMethod{} }}}}}}

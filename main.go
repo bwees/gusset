@@ -41,7 +41,7 @@ func newCommands() *command.Set {
 func program() string { return filepath.Base(os.Args[0]) }
 
 // Main reads the configuration C from the environment, builds the application and runs the command in os.Args. Without a
-// command, it runs the application until SIGINT or SIGTERM.
+// command, it runs the application until SIGINT, SIGTERM or a call of Process.Stop. Then it returns, and everything is closed.
 func Main[C any](build func(C) App) {
 	var c C
 	if err := run(&c, func(clk *clock.Clock, i process.Info) app.Spec { return build(c).Spec(c, clk, i) }); err != nil {
@@ -65,7 +65,7 @@ func run(configuration any, spec func(*clock.Clock, process.Info) app.Spec) erro
 	slog.SetDefault(slog.New(logs.New(os.Stderr, settings.LogFormat, settings.LogLevel)))
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	context.AfterFunc(ctx, stop) // a second signal ends the process at once
-	a, err := app.New(spec(&clock.Clock{}, process.Info{MetricsAddress: settings.MetricsAddress, StopDelay: settings.StopDelay, Port: settings.Port}))
+	a, err := app.New(spec(&clock.Clock{}, process.Info{MetricsAddress: settings.MetricsAddress, StopDelay: settings.StopDelay, Port: settings.Port, Stop: stop}))
 	if err != nil {
 		return err
 	}
@@ -78,9 +78,6 @@ func run(configuration any, spec func(*clock.Clock, process.Info) app.Spec) erro
 func serve(ctx context.Context, a *app.App) error {
 	slog.InfoContext(ctx, "start", "program", program(), "version", process.Version())
 	if err := a.Start(ctx); err != nil {
-		if ctx.Err() != nil && errors.Is(err, context.Canceled) {
-			return nil
-		}
 		return err
 	}
 	<-ctx.Done()

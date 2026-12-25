@@ -53,6 +53,7 @@ Pages: [Processes](../docs/docs/guide/processes.md), [Deploy](../docs/docs/opera
 - With jobs in memory or on SQLite, use one process.
 - SQLite: one process serves the application. A second one stops immediately with an error. _You approved this._
 - Commands such as `reset-password` can run next to it. _You approved this._
+- A component can stop the application with `*gusset.Process`. What `main` does after that, such as a restart, is code of the application.
 - [Deploy](../docs/docs/operate/deploy.md) gets an example for Docker Compose, and a short one for Kubernetes. They come with the template, which does not have them yet.
 - Postgres: many processes. Each does all work by default. `Only` makes a process for web or for background work.
 - The work of a killed process starts again after about 6 seconds, also when the handler has a limit of hours.
@@ -124,6 +125,7 @@ Page: [Events](../docs/docs/guide/events.md).
 - Events, [jobs](../docs/docs/guide/background-work.md) and [live events](../docs/docs/guide/live-events.md) are separate parts. _You approved this._
 - `Publish` calls the handlers at once, in the same process. An error of a handler goes back to the publisher.
 - An event is never stored and has no second attempt. For work that can fail, a handler adds a job.
+- Event handlers have no priority numbers. A history uses `AnyEvent`, which gets each event before the `Event` handlers, in the order of the `Publish` calls. An application has one, because the first of two could publish an event before the second got the outer one.
 - `EventEverywhere` is the exception for data in memory: this handler runs in each process.
 
 ## Jobs, schedules and long tasks

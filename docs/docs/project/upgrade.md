@@ -39,6 +39,10 @@ Before version 1, a change that breaks applications increases the second number:
 
 > **`Publish` returns an error for a live event that is too large.** _An error of `Publish`._ With one process, the event was lost, and only the log had a line.
 
+> **Each error of `Publish` rolls back the transaction.** _The error of `gusset.Tx`._ Before, the transaction committed if your code ignored the error of a circle or of the JSON of the event.
+
+> **`SIGTERM` during the startup skips the next `Migrate` and `OnStart`.** _No message._ `gusset.Main` now also returns an error of `Close` in this case.
+
 ## To 0.3.0
 
 Stop the old version before you start the new one, or accept this effect: while both run, a live event reaches only the clients of its own version.

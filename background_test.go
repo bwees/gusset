@@ -94,7 +94,8 @@ func (s *quotas) checkUser(ctx context.Context, e userCreated) error {
 }
 
 func (s *quotas) checkQuota(ctx context.Context, e quotaChanged) error {
-	return s.events.Publish(ctx, userCreated{e.Name})
+	_ = s.events.Publish(ctx, userCreated{e.Name}) // the transaction fails also when a handler ignores the circle
+	return nil
 }
 func (s *quotas) welcome(_ context.Context, w work) error { s.add("welcome " + w.Name); return nil }
 func (s *quotas) clearCache(_ context.Context, e userCreated) error {
@@ -245,9 +246,13 @@ func (s *wrong) RegisterHandlers(h *gusset.Handlers) {
 	h.Schedule("0 3 * * *", s.nightly)
 	h.Job(s.work, gusset.HandlerOptions{Timeout: -1})
 	h.Job(s.work)
+	h.AnyEvent(s.first)
+	h.AnyEvent(s.second)
 }
-func (s *wrong) nightly(context.Context) error    { return nil }
-func (s *wrong) work(context.Context, work) error { return nil }
+func (s *wrong) nightly(context.Context) error     { return nil }
+func (s *wrong) work(context.Context, work) error  { return nil }
+func (s *wrong) first(context.Context, any) error  { return nil }
+func (s *wrong) second(context.Context, any) error { return nil }
 
 type once struct{ wrong }
 
@@ -263,6 +268,7 @@ func TestStartupErrorsOfHandlers(t *testing.T) {
 		`gusset_test.wrong.nightly: schedule "0 3 * *": expected exactly 5 fields`,
 		"gusset_test.work: Attempts, Timeout and Workers must not be negative",
 		"job gusset_test.work has two handlers",
+		"AnyEvent is called for gusset_test.wrong.first and for gusset_test.wrong.second. Keep one",
 	} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("missing %q in: %v", want, err)

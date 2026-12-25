@@ -79,6 +79,9 @@ func (a *App) migrate(ctx context.Context) error {
 		defer after()
 	}
 	for _, migrate := range a.migrations {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if err := migrate(ctx); err != nil {
 			return err
 		}
@@ -86,15 +89,30 @@ func (a *App) migrate(ctx context.Context) error {
 	return nil
 }
 
-// Start calls Migrate and OnStart, and then starts the parts. After an error, the application is already stopped.
+// Start calls Migrate and OnStart, and then starts the parts. After an error, the application is already stopped. The end of ctx
+// is not an error, but the application is then also stopped.
 func (a *App) Start(ctx context.Context) error {
-	if err := a.Migrate(ctx); err != nil {
+	err := a.start(ctx)
+	if err == nil {
+		return nil
+	}
+	if ctx.Err() != nil && errors.Is(err, context.Canceled) {
+		err = nil
+	}
+	return errors.Join(err, a.Stop(context.WithoutCancel(ctx)))
+}
+
+func (a *App) start(ctx context.Context) error {
+	if err := a.migrate(ctx); err != nil {
 		return err
 	}
 	for _, s := range a.steps {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if s.start != nil {
 			if err := s.start(ctx); err != nil {
-				return errors.Join(err, a.Stop(context.WithoutCancel(ctx)))
+				return err
 			}
 		}
 		a.started++

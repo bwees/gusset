@@ -38,6 +38,8 @@ type Bus struct {
 	// Tap gets each event after its commit.
 	Tap tap.Tap
 
+	anyEvent   Handler
+	anyNames   []string
 	handlers   map[reflect.Type][]Handler
 	everywhere map[string][]everywhere
 	between    Broadcaster // nil means one process
@@ -53,7 +55,10 @@ type everywhere struct {
 }
 
 func New() *Bus {
-	return &Bus{handlers: map[reflect.Type][]Handler{}, everywhere: map[string][]everywhere{}, stop: func() {}}
+	return &Bus{
+		anyEvent: func(context.Context, any) error { return nil },
+		handlers: map[reflect.Type][]Handler{}, everywhere: map[string][]everywhere{}, stop: func() {},
+	}
 }
 
 // Use connects the bus to the other processes.
@@ -65,6 +70,19 @@ func (b *Bus) Between() Broadcaster { return b.between }
 // Handle calls h inside Publish.
 func (b *Bus) Handle(event reflect.Type, h Handler) {
 	b.handlers[event] = append(b.handlers[event], h)
+}
+
+// HandleAny calls h inside each Publish, before the handlers of the event.
+func (b *Bus) HandleAny(name string, h Handler) {
+	b.anyEvent, b.anyNames = h, append(b.anyNames, name)
+}
+
+// Check refuses a second handler of HandleAny. If the first one publishes an event, the second one gets it too early.
+func (b *Bus) Check() error {
+	if len(b.anyNames) > 1 {
+		return fmt.Errorf("AnyEvent is called for %s. Keep one", strings.Join(b.anyNames, " and for "))
+	}
+	return nil
 }
 
 // HandleEverywhere calls run in each process after the commit, with the JSON of the event.
@@ -82,6 +100,12 @@ type publishing struct{}
 
 // Publish calls the handlers one after the other. The first error stops the others, and fails the transaction in ctx.
 func (b *Bus) Publish(ctx context.Context, event any) error {
+	err := b.publish(ctx, event)
+	tx.Abort(ctx, err)
+	return err
+}
+
+func (b *Bus) publish(ctx context.Context, event any) error {
 	t := reflect.TypeOf(event)
 	path, _ := ctx.Value(publishing{}).([]reflect.Type)
 	if slices.Contains(path, t) {
@@ -89,16 +113,12 @@ func (b *Bus) Publish(ctx context.Context, event any) error {
 	}
 	tx.AfterCommit(ctx, func() { b.Tap.Tell(event) })
 	inside := context.WithValue(ctx, publishing{}, append(slices.Clip(path), t))
-	for _, handle := range b.handlers[t] {
+	for _, handle := range slices.Concat([]Handler{b.anyEvent}, b.handlers[t]) {
 		if err := handle(inside, event); err != nil {
-			tx.Abort(ctx, err)
 			return err
 		}
 	}
-	if len(b.everywhere[key(t)]) == 0 {
-		return nil
-	}
-	return b.sendEverywhere(ctx, key(t), event)
+	return b.PublishEverywhere(ctx, event)
 }
 
 func circle(path []reflect.Type) string {
@@ -116,7 +136,13 @@ type message struct {
 	Payload   jsontext.Value `json:"payload"`
 }
 
-func (b *Bus) sendEverywhere(ctx context.Context, name string, event any) error {
+// PublishEverywhere calls only the handlers of HandleEverywhere. The internal events of gusset use it, so that the application
+// does not see them.
+func (b *Bus) PublishEverywhere(ctx context.Context, event any) error {
+	name := key(reflect.TypeOf(event))
+	if len(b.everywhere[name]) == 0 {
+		return nil
+	}
 	payload, err := json.Marshal(event)
 	if err != nil {
 		return err

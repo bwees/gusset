@@ -13,10 +13,16 @@ import (
 type journal struct {
 	lines []string
 	fails string
+	// cancel runs at the line cancelAt.
+	cancel   func()
+	cancelAt string
 }
 
 func (j *journal) add(line string) error {
 	j.lines = append(j.lines, line)
+	if line == j.cancelAt {
+		j.cancel()
+	}
 	if line == j.fails {
 		return errors.New("broken")
 	}
@@ -103,11 +109,19 @@ func TestAnErrorAtTheStopDoesNotPreventTheRest(t *testing.T) {
 	}
 }
 
-func TestACanceledStartStillStopsCleanly(t *testing.T) {
-	a, _ := journaled(t, "start server")
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	wantError(t, a.Start(ctx), "broken")
+func TestAStopDuringTheStart(t *testing.T) {
+	for at, want := range map[string][]string{
+		"migrate tables": {"migrate tables", "close cache", "close pool"},
+		"start users":    {"migrate tables", "migrate users", "start tables", "start users", "stop users", "close cache", "close pool"},
+	} {
+		t.Run(at, func(t *testing.T) {
+			a, j := journaled(t, "close cache")
+			ctx, cancel := context.WithCancel(t.Context())
+			j.cancel, j.cancelAt = cancel, at
+			wantError(t, a.Start(ctx), "app_test.aCache.Close: broken")
+			j.want(t, want...)
+		})
+	}
 }
 
 func TestAFailedBuildClosesTheComponents(t *testing.T) {
