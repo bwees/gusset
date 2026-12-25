@@ -26,7 +26,7 @@ const (
 	liveSchema          = "LiveEvents"
 )
 
-var refOrNull = regexp.MustCompile(`"\$ref":"([^"]+)` + regexp.QuoteMeta(orNull) + `"`)
+var refOrNull = regexp.MustCompile(`"\$ref":"[^"]+` + regexp.QuoteMeta(orNull) + `",`)
 
 // Document is the OpenAPI document of an application.
 type Document struct {
@@ -48,7 +48,7 @@ func (d *Document) JSON() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw = refOrNull.ReplaceAll(raw, []byte(`"anyOf":[{"$$ref":"$1"},{"type":"null"}]`))
+	raw = refOrNull.ReplaceAll(raw, nil)
 	return jsontext.AppendFormat(nil, raw, jsontext.Multiline(true), jsontext.WithIndent("  "))
 }
 

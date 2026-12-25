@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -820,10 +821,19 @@ type Named struct {
 	Reviewer *Owner `json:"reviewer,omitzero"`
 }
 
+type Badge struct {
+	Issuer *Issuer `json:"issuer"`
+}
+
+type Issuer struct {
+	Name string `json:"name"`
+}
+
 type Node struct {
 	Named `json:"named"`
 	Base
 	Hidden  Owner             `json:"hidden"`
+	Badge   *Badge            `json:"badge"`
 	Next    *Node             `json:"next"`
 	Role    *Role             `json:"role" doc:"null for a guest"`
 	Format  *Format           `json:"format"`
@@ -851,14 +861,14 @@ func TestNull(t *testing.T) {
 		r.Patch("/null", func(_ context.Context, in in) (*Node, error) { got = in; return &Node{}, nil }, web.Route{Access: web.Public(), ID: "null"})
 	})
 
-	node := `{"hidden":{"name":"ann"},"next":null,"role":null,"format":null,"tags":null,"drawing":null,"owners":[],"byName":{},"reviewer":null,"named":{}}`
+	node := `{"hidden":{"name":"ann"},"next":null,"role":null,"format":null,"tags":null,"drawing":null,"owners":[],"badge":null,"byName":{},"reviewer":null,"named":{}}`
 	if res := call(s, "PATCH", "/api/null", `{"owner":null,"role":null,"choice":null,"node":`+node+`}`); res.Code != 200 || got.Owner != nil || got.Role != nil || got.Node == nil || !got.Choice.Set {
 		t.Errorf("%d %s %+v", res.Code, res.Body, got)
 	}
 	for body, want := range map[string]string{
 		`{"owner":{"name":"a"},"role":"boss","skipped":null,"node":null}`: "node must not be null; owner.name must have at least 2 characters; role must be one of viewer, editor; skipped must not be null",
 		`{"owner":null,"role":null,"choice":"boss","node":` + strings.Replace(node, `"next":null`, `"next":{}`, 1) + `}`: "choice must be one of viewer, editor; " +
-			"node.next must have the field byName; node.next must have the field drawing; node.next must have the field format; node.next must have the field hidden; " +
+			"node.next must have the field badge; node.next must have the field byName; node.next must have the field drawing; node.next must have the field format; node.next must have the field hidden; " +
 			"node.next must have the field named; node.next must have the field next; node.next must have the field owners; node.next must have the field reviewer; node.next must have the field role; node.next must have the field tags",
 		`{"owner":{"name":null},"role":"editor"}`:                                                              "owner.name must be a text",
 		`{"owner":null,"role":null,"node":` + strings.Replace(node, `"owners":[]`, `"owners":[null]`, 1) + `}`: "node.owners[0] must be an object",
@@ -874,9 +884,10 @@ func TestNull(t *testing.T) {
 	}
 	for _, want := range []string{
 		`"properties":{"choice":{` + orNull("Role") + `},"node":{"$ref":"#/components/schemas/Node"},"owner":{` + orNull("Owner") + `,"description":"null for a guest"},"role":{` + orNull("Role") + `},"skipped":{"$ref":"#/components/schemas/Role"}}`,
-		`"properties":{"byName":{"additionalProperties":{"$ref":"#/components/schemas/Owner"},"type":"object"},"choice":{` + orNull("Role") + `},"drawing":{` + orNull("Drawing") + `},"format":{` + orNull("Format") + `},` +
+		`"properties":{"badge":{` + orNull("Badge") + `},"byName":{"additionalProperties":{"$ref":"#/components/schemas/Owner"},"type":"object"},"choice":{` + orNull("Role") + `},"drawing":{` + orNull("Drawing") + `},"format":{` + orNull("Format") + `},` +
 			`"hidden":{"$ref":"#/components/schemas/Owner"},"named":{"$ref":"#/components/schemas/Named"},"next":{` + orNull("Node") + `},"owners":{"items":{"$ref":"#/components/schemas/Owner"},"type":"array"},"reviewer":{` + orNull("Owner") + `},"role":{` + orNull("Role") + `,"description":"null for a guest"},` +
 			`"skipped":{"$ref":"#/components/schemas/Owner"},"tags":{"items":{"type":"string"},"type":["array","null"]},"until":{"format":"date-time","type":"string"}}`,
+		`"Badge":{"additionalProperties":false,"properties":{"issuer":{` + orNull("Issuer") + `}}`, `"Issuer":{"additionalProperties"`,
 		`"schema":{"$ref":"#/components/schemas/Role"}`, `"schema":{"format":"int64","type":"integer"}`, `"schema":{"$ref":"#/components/schemas/Node"}`,
 	} {
 		if !strings.Contains(document, want) {
@@ -1105,11 +1116,27 @@ func otherInput[In any](r *web.Router) {
 	r.Post("/x", func(context.Context, In) (string, error) { return "", nil }, web.Route{Access: web.Public(), ID: "x"})
 }
 
+var reference = regexp.MustCompile(`"#/components/schemas/([^"]+)"`)
+
+// compact returns an OpenAPI document without spaces. Each reference in it must have a target.
 func compact(t *testing.T, document []byte) string {
 	t.Helper()
 	short, err := jsontext.AppendFormat(nil, document)
 	if err != nil {
 		t.Fatal(err)
+	}
+	var parts struct {
+		Components struct {
+			Schemas map[string]any `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(short, &parts); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range reference.FindAllStringSubmatch(string(short), -1) {
+		if parts.Components.Schemas[name[1]] == nil {
+			t.Errorf("the schema %s is missing", name[1])
+		}
 	}
 	return string(short)
 }
