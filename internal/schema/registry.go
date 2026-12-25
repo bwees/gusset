@@ -69,8 +69,13 @@ func (r *registry) Schema(t reflect.Type, allowRef bool, hint string) *huma.Sche
 		if key, payloads := variants(base); key != nil {
 			return r.union(base, key, payloads)
 		}
-		for _, f := range reflect.VisibleFields(base) {
-			refuseOtherRules(base.String(), f)
+		for f := range base.Fields() {
+			if !f.IsExported() || f.Tag.Get("json") == "-" {
+				continue
+			}
+			if err := CheckOtherRules(base.String()+"."+f.Name, f.Tag); err != nil {
+				panic(err)
+			}
 		}
 		return huma.SchemaFromType(r, base)
 	})
@@ -156,7 +161,6 @@ type Value struct {
 
 // Field reads the type and the tags of a field, such as minLength. owner is a part of the name for a type without one.
 func (d *Document) Field(f reflect.StructField, owner string) Value {
-	refuseOtherRules(owner, f)
 	return Value{d.registry, huma.SchemaFromField(d.registry, f, owner+f.Name)}
 }
 

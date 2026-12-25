@@ -151,6 +151,9 @@ func inspect(target any) (fields []field, errs []error) {
 				errs = append(errs, fmt.Errorf("%s has no env tag. Add one, or make the field unexported", path))
 				continue
 			}
+			if err := schema.CheckOtherRules(path, f.Tag); err != nil {
+				errs = append(errs, err)
+			}
 			name = prefix + name
 			if other, used := owners[name]; used {
 				errs = append(errs, fmt.Errorf("%s is in %s and %s. Give one of them a different prefix", name, other, path))

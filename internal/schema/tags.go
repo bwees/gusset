@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2/validation"
@@ -18,16 +17,14 @@ var checks = []string{minimum, maximum, "multipleOf", "minLength", "maxLength", 
 // otherRules are the tags for rules in other libraries.
 var otherRules = []string{"validate", "valid", "binding", "min", "max"}
 
-// refuseOtherRules panics for a rule that would have no effect.
-func refuseOtherRules(owner string, f reflect.StructField) {
-	if !f.IsExported() || f.Tag.Get("json") == "-" {
-		return
-	}
+// CheckOtherRules returns an error for a rule that would have no effect.
+func CheckOtherRules(field string, tags reflect.StructTag) error {
 	for _, tag := range otherRules {
-		if _, found := f.Tag.Lookup(tag); found {
-			panic(fmt.Errorf("%s has the tag %q, and gusset does not read it. Use a tag such as minLength or minimum", strings.TrimPrefix(owner+"."+f.Name, "."), tag))
+		if _, found := tags.Lookup(tag); found {
+			return fmt.Errorf("%s has the tag %q, and gusset does not read it. Use a tag such as minLength or minimum", field, tag)
 		}
 	}
+	return nil
 }
 
 // CheckTags checks a value that does not come from a request, such as an environment variable, with the tags of an input. It

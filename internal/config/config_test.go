@@ -142,6 +142,10 @@ func TestMistakesInTheStruct(t *testing.T) {
 	type taken struct {
 		Level string `env:"LOG_LEVEL"`
 	}
+	type otherRule struct {
+		Port int `env:"PORT" min:"1"`
+	}
+	wantError(t, config.Load(&otherRule{}, map[string]string{"PORT": "0"}), `config_test.otherRule.Port has the tag "min", and gusset does not read it. Use a tag such as minLength or minimum`)
 	wantError(t, config.Load(&noTag{}, nil), "config_test.noTag.Timeout has no env tag. Add one, or make the field unexported")
 	wantError(t, config.Load(&twice{}, map[string]string{"MAIL_HOST": "smtp"}), "MAIL_HOST is in config_test.mail.Host and config_test.mail.Host. Give one of them a different prefix\n"+
 		"MAIL_PORT is in config_test.mail.Port and config_test.mail.Port. Give one of them a different prefix")

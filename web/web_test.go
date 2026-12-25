@@ -990,6 +990,10 @@ type (
 	otherCode struct {
 		Digits string `validate:"required"`
 	}
+	otherHidden struct {
+		otherCode `json:"-"`
+		Title     string `json:"title"`
+	}
 )
 
 func (*otherCode) UnmarshalText([]byte) error { return nil }
@@ -998,8 +1002,8 @@ func (otherInUnion) Variants() map[Shape]any  { return map[Shape]any{"done": oth
 func TestTheRulesOfOtherLibraries(t *testing.T) {
 	const end = ", and gusset does not read it. Use a tag such as minLength or minimum"
 	for want, register := range map[string]routes{
-		`POST /x: otherText.Title has the tag "validate"` + end:          otherInput[otherText],
-		`POST /x: otherNumber.Pages has the tag "max"` + end:             otherInput[otherNumber],
+		`POST /x: web_test.otherText.Title has the tag "validate"` + end: otherInput[otherText],
+		`POST /x: web_test.otherNumber.Pages has the tag "max"` + end:    otherInput[otherNumber],
 		`POST /x: web_test.otherNames.Names has the tag "binding"` + end: otherInput[otherBelow],
 		`POST /x: web_test.otherData.Done has the tag "valid"` + end: otherInput[struct {
 			Changes []otherInUnion `json:"changes"`
@@ -1013,7 +1017,10 @@ func TestTheRulesOfOtherLibraries(t *testing.T) {
 			t.Errorf("got  %v\nwant %s", err, want)
 		}
 	}
-	serve(t, web.Config{}, otherInput[struct{ otherRow }])
+	serve(t, web.Config{}, func(r *web.Router) {
+		otherInput[struct{ otherRow }](r)
+		r.Get("/x", func(context.Context, struct{}) (otherHidden, error) { return otherHidden{}, nil }, web.Route{Access: web.Public(), ID: "hidden"})
+	})
 }
 
 func otherInput[In any](r *web.Router) {
