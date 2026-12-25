@@ -23,7 +23,6 @@ const (
 	defaultTag  = "default"
 	requiredTag = "required"
 	noJSON      = "-"
-	omit        = "omit" // omitzero or omitempty
 
 	// JSON is the content type of a body with fields.
 	JSON = "application/json"
@@ -129,7 +128,7 @@ func (s *Shape) addWithoutTag(f reflect.StructField, types Types) bool {
 func (s *Shape) addWithTag(f reflect.StructField, doc *schema.Document) error {
 	name := s.t.String() + "." + f.Name
 	at := slices.IndexFunc(parameterTags, func(tag string) bool { return f.Tag.Get(tag) != "" })
-	jsonName, options, _ := strings.Cut(f.Tag.Get(jsonTag), ",")
+	jsonName, _, _ := strings.Cut(f.Tag.Get(jsonTag), ",")
 	switch {
 	case !f.IsExported() && !f.Anonymous || jsonName == noJSON:
 		return nil
@@ -151,15 +150,13 @@ func (s *Shape) addWithTag(f reflect.StructField, doc *schema.Document) error {
 		return err
 	}
 	v := field{index: f.Index, name: jsonName, fallback: f.Tag.Get(defaultTag), value: doc.Field(f, s.name)}
-	if f.Type.Kind() == reflect.Pointer && strings.Contains(options, omit) {
-		v.value = v.value.NotNull() // nil already means that the client did not send it
-	}
 	if at < 0 {
-		v.required = !strings.Contains(options, omit) && v.fallback == ""
+		v.required = !schema.Omits(f) && v.fallback == ""
 		s.body = append(s.body, v)
 		return nil
 	}
 	v.in, v.name = parameterTags[at], f.Tag.Get(parameterTags[at])
+	v.value = v.value.NotNull() // nil means that the client did not send it
 	v.required = v.in == inPath || f.Tag.Get(requiredTag) == "true"
 	s.params = append(s.params, v)
 	return nil
