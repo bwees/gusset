@@ -17,7 +17,7 @@ An AI agent reads the same pages as a person. `AGENTS.md` in the project tells i
 
 ## AGENTS.md
 
-The template has this file. The parts, in this order:
+The [template](template.md) does not have this file yet. The parts, in this order:
 
 1. **The rules.** The layers of the project, and what each of them can use.
 2. **One complete feature:** a table, a repository, a service, routes, an event and a test. About 120 lines of code that compile.

@@ -37,13 +37,18 @@ Page: [First application](../guide/getting-started.md).
 
 Page: [Start from the template](template.md).
 
-- The existing template `bwees/stack` changes to gusset. There is no second template.
-- The example application is the todo application of this documentation.
-- The template selects the database, because gusset does not: SQLite, `river.Module(river.SQLite)`, and `skudra-go/ant` for queries and migrations, as in the example application.
-- The template makes a backup of its database each night with a schedule. gusset has no backup, because it does not know your database.
-- The Go binary contains the web application. The Docker image then has one file.
-- The client uses `openapi-typescript` and `openapi-fetch`. _You approved this._
+- The template `bwees/stack` uses gusset. There is no second template.
+- The example application is the application for notes that the template always had.
+- The template selects the database, because gusset does not: SQLite, and `skudra-go/ant` for queries and migrations.
 - A project does not get later changes of the template automatically.
+
+The template does not have these parts yet:
+
+- The todo application of this documentation.
+- Jobs in the database, with `river.Module(river.SQLite)`.
+- A backup of the database each night with a schedule. gusset has no backup, because it does not know your database.
+- The web application in the Go binary. The Docker image then has one file.
+- A client with `openapi-typescript` and `openapi-fetch`. _You approved this._
 
 ## Processes
 
@@ -53,7 +58,7 @@ Pages: [Processes](../guide/processes.md), [Deploy](../operate/deploy.md).
 - With jobs in memory or on SQLite, use one process.
 - SQLite: one process serves the application. A second one stops immediately with an error. _You approved this._
 - Commands such as `reset-password` can run next to it. _You approved this._
-- [Deploy](../operate/deploy.md) gets an example for Docker Compose, and a short one for Kubernetes. They come with the template.
+- [Deploy](../operate/deploy.md) gets an example for Docker Compose, and a short one for Kubernetes. They come with the template, which does not have them yet.
 - Postgres: many processes. Each does all work by default. `Only` makes a process for web or for background work.
 - The work of a killed process starts again after about 6 seconds, also when the handler has a limit of hours.
 - One process of the group runs the long tasks, not each process.
@@ -103,7 +108,7 @@ Pages: [Sign-in](../guide/sign-in.md), [Sessions](../guide/sessions.md), [Exampl
 - The package `gusset/secret` has the hash of a password, the hash of a token and a limit for wrong attempts. They are the same in each application, and an error in them is a security problem. _You decided this._
 - After too many wrong attempts, the answer is a 429, and not a longer wait. 100 attempts at the same moment all wait the same time, so a wait stops only a polite attacker.
 - gusset has three access rules: `web.Public`, `web.SignedIn` and `web.Needs`. There is no rule for administrators, because "administrator" is a permission of your application.
-- The todo application shows one complete sign-in with passwords and sessions, in about 350 lines. The template has the same code. Change it as you like.
+- The todo application shows one complete sign-in with passwords and sessions, in about 350 lines. Copy it, and change it as you like.
 
 ## Database
 

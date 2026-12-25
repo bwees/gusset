@@ -5,7 +5,7 @@ description: The complete sign-in of the todo application, with passwords, sessi
 
 # Example: passwords and sessions
 
-gusset has a [hook for the sign-in](sign-in.md), [sessions](sessions.md), and the package `gusset/secret` for passwords. The user is your code. The todo application has a complete sign-in in about 350 lines, and the template has the same code. It follows the rules of [OWASP](https://cheatsheetseries.owasp.org/). Copy it, and change what is different in your application.
+gusset has a [hook for the sign-in](sign-in.md), [sessions](sessions.md), and the package `gusset/secret` for passwords. The user is your code. The todo application has a complete sign-in in about 350 lines. It follows the rules of [OWASP](https://cheatsheetseries.owasp.org/). Copy it, and change what is different in your application.
 
 ## Follow a sign-in
 

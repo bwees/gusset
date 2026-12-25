@@ -47,7 +47,7 @@ Test a service through its route. The test has the same length, and it also chec
 
 ## Write the test package
 
-`todotest` is a small package of your application. Write it one time. The [template](../project/template.md) has it:
+`todotest` is a small package of your application. Write it one time:
 
 ```go title="todotest/todotest.go"
 type App struct {
