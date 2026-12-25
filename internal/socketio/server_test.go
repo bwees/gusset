@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/bwees/gusset/internal/socketio"
@@ -21,10 +22,10 @@ import (
 )
 
 const (
-	socketPath  = "/?EIO=4&transport=websocket"
-	pollingPath = "/?EIO=4&transport=polling"
-	wait        = 5 * time.Second
-	disconnect  = "41"
+	socketURL  = "http://example.com/?EIO=4&transport=websocket"
+	pollingURL = "http://example.com/?EIO=4&transport=polling"
+	wait       = 5 * time.Second
+	disconnect = "41"
 )
 
 // signIn uses the header "User" as the room.
@@ -39,16 +40,15 @@ func signIn(r *http.Request) (any, []string, error) {
 	}
 }
 
-func start(t *testing.T, opts socketio.Options) (*socketio.Server, string) {
+func start(t *testing.T, opts socketio.Options) (*socketio.Server, *httptest.Server) {
 	t.Helper()
 	if opts.SignIn == nil {
 		opts.SignIn = signIn
 	}
 	s := socketio.New(opts)
-	server := httptest.NewServer(s)
-	t.Cleanup(server.Close)
+	server := httptest.NewTestServer(t, s)
 	t.Cleanup(func() { _ = s.Close(context.Background()) })
-	return s, server.URL
+	return s, server
 }
 
 // wire is a transport of a client. next is the next packet, or "closed".
@@ -67,9 +67,9 @@ type webSocket struct {
 	*websocket.Conn
 }
 
-func dial(t *testing.T, url string, header http.Header) (webSocket, *http.Response) {
+func dial(t *testing.T, server *httptest.Server, url string, header http.Header) (webSocket, *http.Response) {
 	t.Helper()
-	conn, res, err := websocket.Dial(t.Context(), url, &websocket.DialOptions{HTTPHeader: header})
+	conn, res, err := websocket.Dial(t.Context(), url, &websocket.DialOptions{HTTPClient: server.Client(), HTTPHeader: header})
 	if err != nil {
 		return webSocket{t: t}, res
 	}
@@ -99,6 +99,7 @@ func (c webSocket) next() string {
 
 type polling struct {
 	t       *testing.T
+	server  *httptest.Server
 	url     string // with the sid after the first packet
 	header  http.Header
 	packets []string
@@ -107,7 +108,7 @@ type polling struct {
 func (c *polling) call(method, body, query string) (int, string) {
 	r, _ := http.NewRequestWithContext(c.t.Context(), method, c.url+query, strings.NewReader(body))
 	r.Header = c.header
-	res, err := http.DefaultClient.Do(r)
+	res, err := c.server.Client().Do(r)
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -136,7 +137,7 @@ func (c *polling) next() string {
 }
 
 // open returns after the open packet.
-func open(t *testing.T, url, transport, user string) client {
+func open(t *testing.T, server *httptest.Server, transport, user string) client {
 	t.Helper()
 	header := http.Header{}
 	if user != "" {
@@ -144,7 +145,7 @@ func open(t *testing.T, url, transport, user string) client {
 	}
 	c := client{t: t}
 	if transport == socketio.Polling {
-		p := &polling{t: t, url: url + pollingPath, header: header}
+		p := &polling{t: t, server: server, url: pollingURL, header: header}
 		c.wire = p
 		opened := c.next()
 		_, sid, _ := strings.Cut(opened, `"sid":"`)
@@ -152,7 +153,7 @@ func open(t *testing.T, url, transport, user string) client {
 		p.url += "&sid=" + sid
 		return c
 	}
-	socket, res := dial(t, url+socketPath, header)
+	socket, res := dial(t, server, socketURL, header)
 	if socket.Conn == nil {
 		t.Fatalf("status %d", res.StatusCode)
 	}
@@ -162,9 +163,9 @@ func open(t *testing.T, url, transport, user string) client {
 }
 
 // connect returns after the "connect" packet, as the official client does.
-func connect(t *testing.T, url, transport, user string) client {
+func connect(t *testing.T, server *httptest.Server, transport, user string) client {
 	t.Helper()
-	c := open(t, url, transport, user)
+	c := open(t, server, transport, user)
 	c.write("40")
 	if connected := c.next(); !strings.HasPrefix(connected, `40{"sid":`) {
 		t.Fatalf("connect packet %q", connected)
@@ -198,8 +199,8 @@ func send(t *testing.T, s *socketio.Server, event string, rooms ...string) {
 
 func TestAnEventGoesOneTimeToEachConnectionOfItsRooms(t *testing.T) {
 	onEach(t, func(t *testing.T, transport string) {
-		s, url := start(t, socketio.Options{})
-		ann, bob := connect(t, url, transport, "ann"), connect(t, url, transport, "bob")
+		s, server := start(t, socketio.Options{})
+		ann, bob := connect(t, server, transport, "ann"), connect(t, server, transport, "bob")
 		send(t, s, "Private", "ann", "session-of-ann")
 		send(t, s, "Public", socketio.Everyone)
 		ann.expect(`42["Private",{"n":1}]`, `42["Public",{"n":1}]`)
@@ -209,8 +210,8 @@ func TestAnEventGoesOneTimeToEachConnectionOfItsRooms(t *testing.T) {
 
 func TestARefusedClientGetsTheReason(t *testing.T) {
 	onEach(t, func(t *testing.T, transport string) {
-		_, url := start(t, socketio.Options{})
-		c := open(t, url, transport, "")
+		_, server := start(t, socketio.Options{})
+		c := open(t, server, transport, "")
 		c.write("40")
 		c.expect(`44{"message":"sign in first"}`, "closed")
 	})
@@ -218,7 +219,7 @@ func TestARefusedClientGetsTheReason(t *testing.T) {
 
 func TestStatusOfAConnectionThatCannotStart(t *testing.T) {
 	t.Parallel()
-	_, url := start(t, socketio.Options{Transports: []string{socketio.WebSocket}})
+	_, server := start(t, socketio.Options{Transports: []string{socketio.WebSocket}})
 	for name, test := range map[string]struct {
 		header http.Header
 		status int
@@ -226,14 +227,14 @@ func TestStatusOfAConnectionThatCannotStart(t *testing.T) {
 		"sign-in is broken": {http.Header{"User": {"broken"}}, http.StatusServiceUnavailable},
 		"a page":            {http.Header{"User": {"ann"}, "Origin": {"https://photos.example.com"}}, http.StatusSwitchingProtocols},
 	} {
-		if _, res := dial(t, url+socketPath, test.header); res.StatusCode != test.status {
+		if _, res := dial(t, server, socketURL, test.header); res.StatusCode != test.status {
 			t.Errorf("%s: status %d, want %d", name, res.StatusCode, test.status)
 		}
 	}
 	_, onlyPolling := start(t, socketio.Options{Transports: []string{socketio.Polling}})
-	for _, address := range []string{url + pollingPath, onlyPolling + socketPath, onlyPolling + pollingPath + "&sid=unknown"} {
-		if res, err := http.Get(address); err != nil || res.StatusCode != http.StatusBadRequest {
-			t.Errorf("%s: %v %v", address, res.StatusCode, err)
+	for url, server := range map[string]*httptest.Server{pollingURL: server, socketURL: onlyPolling, pollingURL + "&sid=unknown": onlyPolling} {
+		if res, err := server.Client().Get(url); err != nil || res.StatusCode != http.StatusBadRequest {
+			t.Errorf("%s: %v %v", url, res.StatusCode, err)
 		}
 	}
 	c := connect(t, onlyPolling, socketio.Polling, "ann").wire.(*polling)
@@ -244,8 +245,8 @@ func TestStatusOfAConnectionThatCannotStart(t *testing.T) {
 
 func TestDisconnectSendsTheEarlierEventsFirst(t *testing.T) {
 	onEach(t, func(t *testing.T, transport string) {
-		s, url := start(t, socketio.Options{})
-		c := connect(t, url, transport, "ann")
+		s, server := start(t, socketio.Options{})
+		c := connect(t, server, transport, "ann")
 		send(t, s, "Last", "ann")
 		if err := s.Disconnect(t.Context(), []string{"session-of-ann"}); err != nil {
 			t.Fatal(err)
@@ -290,14 +291,14 @@ func wantLines(t *testing.T, lines chan string, want ...string) {
 func TestAFunctionCanDisconnectItsClient(t *testing.T) {
 	onEach(t, func(t *testing.T, transport string) {
 		var s *socketio.Server
-		s, url := start(t, socketio.Options{Queue: 3, Message: func(ctx context.Context, _ *socketio.Connection, _ string, _ jsontext.Value) []any {
+		s, server := start(t, socketio.Options{Queue: 3, Message: func(ctx context.Context, _ *socketio.Connection, _ string, _ jsontext.Value) []any {
 			err := errors.Join(s.Send(ctx, []string{"ann"}, "Last", 1), s.Disconnect(ctx, []string{"ann"}))
 			for range 3 {
 				err = errors.Join(err, s.Send(ctx, []string{"ann"}, "Late", 1))
 			}
 			return []any{err == nil}
 		}})
-		c := connect(t, url, transport, "ann")
+		c := connect(t, server, transport, "ann")
 		c.write(`421["End"]`)
 		c.expect(`431[true]`, `42["Last",1]`, disconnect, "closed")
 	})
@@ -318,8 +319,8 @@ func TestTheSignInRunsAgainWhileAClientIsConnected(t *testing.T) {
 			return nil, nil, &socketio.Refusal{Message: "expired"}
 		}
 	}})
-	s, url := start(t, opts)
-	c := connect(t, url, socketio.WebSocket, "ann")
+	s, server := start(t, opts)
+	c := connect(t, server, socketio.WebSocket, "ann")
 	time.Sleep(100 * time.Millisecond)
 	wantLines(t, lines, "join ann admins", "join ann users")
 	step.Store(1)
@@ -351,8 +352,8 @@ func TestAClientChangesItsRoom(t *testing.T) {
 	onEach(t, func(t *testing.T, transport string) {
 		var s *socketio.Server
 		opts, lines := hooks(socketio.Options{Message: chooses(&s)})
-		s, url := start(t, opts)
-		c := connect(t, url, transport, "ann")
+		s, server := start(t, opts)
+		c := connect(t, server, transport, "ann")
 		wantLines(t, lines, "join ann ann", "join ann session-of-ann")
 		c.write(`421["Choose","one"]`)
 		c.expect(`42["First",1]`, `431[null,true]`, `42["New",2]`)
@@ -378,7 +379,7 @@ func TestTheEventsOfARoomBeginAfterTheJoinHook(t *testing.T) {
 	t.Parallel()
 	var s *socketio.Server
 	refuses := true
-	s, url := start(t, socketio.Options{
+	s, server := start(t, socketio.Options{
 		Join: func(ctx context.Context, _ *socketio.Connection, room string) error {
 			if room != "locked" || !refuses {
 				return nil
@@ -391,7 +392,7 @@ func TestTheEventsOfARoomBeginAfterTheJoinHook(t *testing.T) {
 			return []any{refused != nil, errors.Join(joined, s.Send(ctx, []string{"locked"}, "Early", 1), c.SetRooms(ctx, nil)) == nil}
 		},
 	})
-	c := connect(t, url, socketio.WebSocket, "ann")
+	c := connect(t, server, socketio.WebSocket, "ann")
 	c.write(`421["Choose"]`)
 	c.expect(`431[true,true]`, `42["Own",1]`, `42["Early",1]`)
 }
@@ -402,8 +403,8 @@ func TestNoEventOfAClientRunsAfterADisconnect(t *testing.T) {
 		t.Error("the function runs")
 		return nil
 	}})
-	s, url := start(t, opts)
-	c := connect(t, url, socketio.Polling, "ann")
+	s, server := start(t, opts)
+	c := connect(t, server, socketio.Polling, "ann")
 	if err := s.Disconnect(t.Context(), []string{"ann"}); err != nil {
 		t.Fatal(err)
 	}
@@ -414,8 +415,8 @@ func TestNoEventOfAClientRunsAfterADisconnect(t *testing.T) {
 
 func TestAClientMustConnectInTime(t *testing.T) {
 	t.Parallel()
-	_, url := start(t, socketio.Options{PingInterval: 50 * time.Millisecond, PingTimeout: 50 * time.Millisecond})
-	c := open(t, url, socketio.WebSocket, "ann")
+	_, server := start(t, socketio.Options{PingInterval: 50 * time.Millisecond, PingTimeout: 50 * time.Millisecond})
+	c := open(t, server, socketio.WebSocket, "ann")
 	for c.next() != "closed" {
 		_ = c.wire.(webSocket).Write(t.Context(), websocket.MessageText, []byte("3"))
 	}
@@ -423,10 +424,10 @@ func TestAClientMustConnectInTime(t *testing.T) {
 
 func TestOneUpgradeForEachConnection(t *testing.T) {
 	t.Parallel()
-	s, url := start(t, socketio.Options{Queue: 1})
-	c := connect(t, url, socketio.Polling, "ann")
+	s, server := start(t, socketio.Options{Queue: 1})
+	c := connect(t, server, socketio.Polling, "ann")
 	upgrade := func() client {
-		socket, _ := dial(t, strings.Replace(c.wire.(*polling).url, "=polling", "=websocket", 1), nil)
+		socket, _ := dial(t, server, strings.Replace(c.wire.(*polling).url, "=polling", "=websocket", 1), nil)
 		socket.write("2probe")
 		client{t, socket}.expect("3probe")
 		time.Sleep(150 * time.Millisecond) // the server repeats its packet for an open poll
@@ -442,8 +443,8 @@ func TestOneUpgradeForEachConnection(t *testing.T) {
 func TestAnErrorOfTheJoinHookClosesANewConnection(t *testing.T) {
 	t.Parallel()
 	opts, lines := hooks(socketio.Options{})
-	_, url := start(t, opts)
-	c := open(t, url, socketio.WebSocket, "locked")
+	_, server := start(t, opts)
+	c := open(t, server, socketio.WebSocket, "locked")
 	c.write("40")
 	c.expect("closed")
 	wantLines(t, lines, "join locked locked")
@@ -452,8 +453,8 @@ func TestAnErrorOfTheJoinHookClosesANewConnection(t *testing.T) {
 func TestTheServerCloses(t *testing.T) {
 	onEach(t, func(t *testing.T, transport string) {
 		opts, lines := hooks(socketio.Options{})
-		s, url := start(t, opts)
-		c := connect(t, url, transport, "ann")
+		s, server := start(t, opts)
+		c := connect(t, server, transport, "ann")
 		if err := s.Close(t.Context()); err != nil {
 			t.Fatal(err)
 		}
@@ -465,10 +466,10 @@ func TestTheServerCloses(t *testing.T) {
 func TestASlowClientDoesNotStopTheOthers(t *testing.T) {
 	onEach(t, func(t *testing.T, transport string) {
 		opts, lines := hooks(socketio.Options{Queue: 4, WriteTimeout: time.Minute})
-		s, url := start(t, opts)
-		connect(t, url, transport, "slow")
+		s, server := start(t, opts)
+		connect(t, server, transport, "slow")
 		wantLines(t, lines, "join slow session-of-slow", "join slow slow")
-		fast := connect(t, url, transport, "fast")
+		fast := connect(t, server, transport, "fast")
 		large := strings.Repeat("x", socketio.MaxEvent/2)
 		for sent := 0; s.Connections(socketio.Everyone) == 2; sent++ {
 			if sent > 200 {
@@ -485,25 +486,27 @@ func TestASlowClientDoesNotStopTheOthers(t *testing.T) {
 
 func TestAClientThatDoesNotAnswerAPingIsClosed(t *testing.T) {
 	onEach(t, func(t *testing.T, transport string) {
-		_, url := start(t, socketio.Options{PingInterval: 50 * time.Millisecond, PingTimeout: 50 * time.Millisecond})
-		c := connect(t, url, transport, "ann")
-		for range 5 {
-			c.expect("2")
-			c.write("3")
-		}
-		c.expect("2")
-		for packet := "2"; packet != "closed"; packet = c.next() {
-			if packet != "2" {
-				t.Fatal(packet)
+		synctest.Test(t, func(t *testing.T) {
+			_, server := start(t, socketio.Options{PingInterval: time.Second, PingTimeout: time.Second})
+			c := connect(t, server, transport, "ann")
+			for range 5 {
+				c.expect("2")
+				c.write("3")
 			}
-		}
+			c.expect("2")
+			for packet := "2"; packet != "closed"; packet = c.next() {
+				if packet != "2" {
+					t.Fatal(packet)
+				}
+			}
+		})
 	})
 }
 
 func TestARepeatedPollEndsTheConnection(t *testing.T) {
 	t.Parallel()
-	s, url := start(t, socketio.Options{})
-	c := connect(t, url, socketio.Polling, "ann").wire.(*polling)
+	s, server := start(t, socketio.Options{})
+	c := connect(t, server, socketio.Polling, "ann").wire.(*polling)
 	send(t, s, "Lost", "ann")
 	c.call(http.MethodGet, "", "&t=1")
 	send(t, s, "Later", "ann")
@@ -542,12 +545,12 @@ func (b *between) Listen(_ string, message func([]byte), ready, lost func()) fun
 func TestALostBroadcasterEndsEachConnection(t *testing.T) {
 	t.Parallel()
 	b := &between{}
-	s, url := start(t, socketio.Options{Broadcaster: b})
+	s, server := start(t, socketio.Options{Broadcaster: b})
 	s.Listen()
-	status := func() int { _, res := dial(t, url+socketPath, http.Header{"User": {"ann"}}); return res.StatusCode }
+	status := func() int { _, res := dial(t, server, socketURL, http.Header{"User": {"ann"}}); return res.StatusCode }
 	got := []int{status()}
 	b.ready()
-	c := connect(t, url, socketio.WebSocket, "ann")
+	c := connect(t, server, socketio.WebSocket, "ann")
 	send(t, s, "First", "ann")
 	c.expect(`42["First",{"n":1}]`)
 	b.lost()
