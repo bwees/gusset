@@ -1,8 +1,3 @@
----
-title: "Proposal: sync API"
-description: How a client could get the changes that it missed, and when gusset needs this.
----
-
 # Proposal: a sync API
 
 A mobile application that works offline needs its own copy of the data. This page is a proposal for this. Nothing on it is built or tested. The first version [does not have it](decisions.md#sync-api).
@@ -74,7 +69,7 @@ func (c *SyncController) RegisterSync(s *web.Sync) {
 ### Open points, if you select it
 
 - Measure a comparison with 10,000 and 100,000 rows before the build.
-- gusset does not know the sessions of your application. The [sign-in hook](../guide/sign-in.md) must also give a stable ID for each device.
+- gusset does not know the sessions of your application. The [sign-in hook](../docs/docs/guide/sign-in.md) must also give a stable ID for each device.
 
 ## Without a sync API
 

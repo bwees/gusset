@@ -5,7 +5,6 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -63,12 +62,8 @@ func TestTheMessagesOfThePages(t *testing.T) {
 		}
 	})
 	messages := 0
-	err := filepath.WalkDir(docs, func(path string, _ os.DirEntry, err error) error {
-		if err != nil || filepath.Ext(path) != ".md" {
-			return err
-		}
-		page, err := os.ReadFile(path)
-		for _, table := range messageTable.FindAllStringSubmatch(string(page), -1) {
+	pages(t, func(path, page string) {
+		for _, table := range messageTable.FindAllStringSubmatch(page, -1) {
 			for row := range strings.Lines(table[1]) {
 				cells := strings.Split(row, "|")
 				message := code.FindStringSubmatch(cells[len(cells)-2])
@@ -82,11 +77,7 @@ func TestTheMessagesOfThePages(t *testing.T) {
 				}
 			}
 		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	}, docs)
 	if messages < 40 {
 		t.Errorf("found only %d messages", messages)
 	}

@@ -57,7 +57,9 @@ socket.on("NotificationCreated", (e) => show(e.text));
 
 This is sufficient, because gusset makes one promise: from `connect` until `disconnect`, no event is missing. When the server cannot keep the promise, it closes the connection. The client connects again and loads its data. There is no other case for the client.
 
-`socket.recovered` is never `true`, because gusset does not send old events again. For a mobile application that works offline, see the proposal for a [sync API](../project/sync.md).
+`socket.recovered` is never `true`, because gusset does not send old events again.
+
+For a mobile application, load the visible list also when the application opens, and keep the last answer to show it without a network. Do not ask only for rows with `updatedAfter=<time>`. This misses removed rows, a changed access, and a change that commits late.
 
 ### Use the types
 

@@ -1,8 +1,3 @@
----
-title: Decisions
-description: The design decisions of gusset, by topic.
----
-
 # Decisions
 
 This page is for the owner of gusset. Here, "you" is the owner. The guides describe the result of each decision for a user.
@@ -16,7 +11,7 @@ There is no open question.
 
 ## Components and layers
 
-Page: [Components and layers](../guide/application.md).
+Page: [Components and layers](../docs/docs/guide/application.md).
 
 - You choose the layers of your application and their names. gusset has no fixed ones. _Your idea._
 - The rules between layers are optional. Without rules, each component can use each other one.
@@ -27,15 +22,15 @@ Page: [Components and layers](../guide/application.md).
 
 ## First application
 
-Page: [First application](../guide/getting-started.md).
+Page: [First application](../docs/docs/guide/getting-started.md).
 
-- This page starts with an empty folder, so that you see each part. For a real project, use the [template](template.md).
+- This page starts with an empty folder, so that you see each part. For a real project, use the [template](../docs/docs/project/template.md).
 - The example uses SQL and `database/sql`. gusset does not select a database library for you.
 - The tutorial builds an application for notes. All other pages use the todo application. _You decided this._
 
 ## Template
 
-Page: [Start from the template](template.md).
+Page: [Start from the template](../docs/docs/project/template.md).
 
 - The template `bwees/stack` uses gusset. There is no second template.
 - The example application is the application for notes that the template always had.
@@ -52,13 +47,13 @@ The template does not have these parts yet:
 
 ## Processes
 
-Pages: [Processes](../guide/processes.md), [Deploy](../operate/deploy.md).
+Pages: [Processes](../docs/docs/guide/processes.md), [Deploy](../docs/docs/operate/deploy.md).
 
 - Many processes need two modules: `river.Module(river.Postgres)` for jobs, and `broadcast.Postgres()` for messages between processes. _You approved this._
 - With jobs in memory or on SQLite, use one process.
 - SQLite: one process serves the application. A second one stops immediately with an error. _You approved this._
 - Commands such as `reset-password` can run next to it. _You approved this._
-- [Deploy](../operate/deploy.md) gets an example for Docker Compose, and a short one for Kubernetes. They come with the template, which does not have them yet.
+- [Deploy](../docs/docs/operate/deploy.md) gets an example for Docker Compose, and a short one for Kubernetes. They come with the template, which does not have them yet.
 - Postgres: many processes. Each does all work by default. `Only` makes a process for web or for background work.
 - The work of a killed process starts again after about 6 seconds, also when the handler has a limit of hours.
 - One process of the group runs the long tasks, not each process.
@@ -66,7 +61,7 @@ Pages: [Processes](../guide/processes.md), [Deploy](../operate/deploy.md).
 
 ## Routes
 
-Pages: [Routes](../guide/routes.md), [Input](../guide/input.md), [Output](../guide/output.md), [Errors](../guide/errors.md), [OpenAPI and clients](../guide/api-document.md), [Web application](../guide/web-application.md), [Middleware](../guide/middleware.md), [Behind a proxy](../operate/proxy.md), [Web server](../reference/web.md).
+Pages: [Routes](../docs/docs/guide/routes.md), [Input](../docs/docs/guide/input.md), [Output](../docs/docs/guide/output.md), [Errors](../docs/docs/guide/errors.md), [OpenAPI and clients](../docs/docs/guide/api-document.md), [Web application](../docs/docs/guide/web-application.md), [Middleware](../docs/docs/guide/middleware.md), [Behind a proxy](../docs/docs/operate/proxy.md), [Web server](../docs/docs/reference/web.md).
 
 - A route has three parameters: the path, the handler and the options. _You decided this._
 - The access rule is an option that each route needs. Without it, the application does not start.
@@ -77,7 +72,7 @@ Pages: [Routes](../guide/routes.md), [Input](../guide/input.md), [Output](../gui
 - There is no function to register your own schema. `Values` and `Variants` are methods of the type, so the type and its schema cannot differ.
 - gusset sends JSON lines after the last line is ready. An error is thus never in the middle of the content.
 - A file upload is the raw body of the request, not a form. gusset gives it to the handler as a stream.
-- A large file comes [in parts](../guide/uploads.md), with the protocol `tus` 1.0. It is stable since 2016, and has maintained clients. The new draft of the IETF still changes, and no maintained Go library has its last version. gusset can add it later on the same route. _You decided this._
+- A large file comes [in parts](../docs/docs/guide/uploads.md), with the protocol `tus` 1.0. It is stable since 2016, and has maintained clients. The new draft of the IETF still changes, and no maintained Go library has its last version. gusset can add it later on the same route. _You decided this._
 - `tusd` receives the bytes. gusset keeps the locks in memory, calls `Save` before the last response, and removes old uploads.
 - A normal `http.Handler` can be a route, with the same access rule. Real applications have protocols that do not fit an input and an output.
 - A route with `Root` has no `/api` before its path, for a link that a person gets. All other parts are the same.
@@ -93,14 +88,14 @@ Pages: [Routes](../guide/routes.md), [Input](../guide/input.md), [Output](../gui
 
 ## Error codes
 
-Page: [Error codes](../reference/errors.md).
+Page: [Error codes](../docs/docs/reference/errors.md).
 
 - A code is a stable text, such as `not_found`. gusset does not use a URL as the `type` of an error.
 - Codes have small letters with underscores.
 
 ## Sign-in
 
-Pages: [Sign-in](../guide/sign-in.md), [Sessions](../guide/sessions.md), [Example: passwords and sessions](../guide/passwords-and-sessions.md).
+Pages: [Sign-in](../docs/docs/guide/sign-in.md), [Sessions](../docs/docs/guide/sessions.md), [Example: passwords and sessions](../docs/docs/guide/passwords-and-sessions.md).
 
 - gusset has a hook: your function says who sends a request. Users and API keys are code of your application. _You decided this._
 - The package `gusset/session` has the rules of a session, and a repository of your application is its store. The table stays yours, so it has your typed IDs and your own columns. _You decided this._
@@ -113,7 +108,7 @@ Pages: [Sign-in](../guide/sign-in.md), [Sessions](../guide/sessions.md), [Exampl
 
 ## Database
 
-Page: [Database](../guide/database.md).
+Page: [Database](../docs/docs/guide/database.md).
 
 - gusset has no database, no queries and no migrations of its own. Your application selects them. _Your idea._
 - A component can have `Migrate`. gusset calls it at the start, before all other work.
@@ -124,20 +119,20 @@ Page: [Database](../guide/database.md).
 
 ## Events
 
-Page: [Events](../guide/events.md).
+Page: [Events](../docs/docs/guide/events.md).
 
-- Events, [jobs](../guide/background-work.md) and [live events](../guide/live-events.md) are separate parts. _You approved this._
+- Events, [jobs](../docs/docs/guide/background-work.md) and [live events](../docs/docs/guide/live-events.md) are separate parts. _You approved this._
 - `Publish` calls the handlers at once, in the same process. An error of a handler goes back to the publisher.
 - An event is never stored and has no second attempt. For work that can fail, a handler adds a job.
 - `EventEverywhere` is the exception for data in memory: this handler runs in each process.
 
 ## Jobs, schedules and long tasks
 
-Pages: [Jobs](../guide/background-work.md), [Schedules and long tasks](../guide/schedules.md), [Background work](../reference/background-work.md).
+Pages: [Jobs](../docs/docs/guide/background-work.md), [Schedules and long tasks](../docs/docs/guide/schedules.md), [Background work](../docs/docs/reference/background-work.md).
 
 - Jobs are in memory by default. `river.Module` keeps them in the database of your application.
 - With the module, a handler runs **at least once**. The option `WritesOnce` makes its database writes occur only one time.
-- Jobs are separate from [events](../guide/events.md). A service sends a job with `*gusset.Jobs`. _You approved this._
+- Jobs are separate from [events](../docs/docs/guide/events.md). A service sends a job with `*gusset.Jobs`. _You approved this._
 - `h.Every(10*time.Minute, s.refresh)` is for an interval, and `h.Schedule("0 3 * * *", s.clean)` is for set times. An interval usually means "now, and then again", so only `Every` runs at the start.
 - After a stop of the application, a schedule runs one time for all runs that it missed.
 - A handler has 10 attempts in about 4 hours. Each attempt has a limit of 1 minute.
@@ -147,7 +142,7 @@ Pages: [Jobs](../guide/background-work.md), [Schedules and long tasks](../guide/
 
 ## Live events
 
-Page: [Live events](../guide/live-events.md).
+Page: [Live events](../docs/docs/guide/live-events.md).
 
 - gusset has its own small Socket.IO server, with long-polling and WebSocket. _You approved this._ The Go library that we tested keeps unlimited data for a slow client, and it loses events when a proxy repeats a poll. WebTransport needs HTTP/3, and few proxies support it.
 - An endpoint is a route, `r.Live`, with a path and an access rule. _You approved this._
@@ -157,12 +152,12 @@ Page: [Live events](../guide/live-events.md).
 - A browser does not get the events that it missed. It loads its data again after each connect. _You approved this._
 - One controller lists each event that goes to browsers and who gets it.
 - Many processes need the module `broadcast.Postgres()`, and no other server, such as Redis. It uses `LISTEN` and `NOTIFY`.
-- Live events are a normal handler of an [event](../guide/events.md). They do not need jobs or `river.Module`. _You approved this._
+- Live events are a normal handler of an [event](../docs/docs/guide/events.md). They do not need jobs or `river.Module`. _You approved this._
 - No new library. The server uses `coder/websocket`, and Postgres uses `pgx`.
 
 ## Tests
 
-Pages: [Test your application](../guide/testing.md), [Time, jobs and live events in tests](../guide/testing-background-work.md), [Test kit](../reference/test-kit.md).
+Pages: [Test your application](../docs/docs/guide/testing.md), [Time, jobs and live events in tests](../docs/docs/guide/testing-background-work.md), [Test kit](../docs/docs/reference/test-kit.md).
 
 - A test starts the complete application with `app.New`, the same function as `main`. Only outside systems are fakes.
 - gusset does not know your sign-in. Your test package has one small method, `As`, that makes a real session.
@@ -174,7 +169,7 @@ Pages: [Test your application](../guide/testing.md), [Time, jobs and live events
 
 ## Configuration and commands
 
-Pages: [Configuration](../guide/configuration.md), [Commands](../guide/commands.md), [Variables and commands](../reference/variables-and-commands.md).
+Pages: [Configuration](../docs/docs/guide/configuration.md), [Commands](../docs/docs/guide/commands.md), [Variables and commands](../docs/docs/reference/variables-and-commands.md).
 
 - The configuration is one Go struct. Its values come from environment variables. There is no configuration file.
 - Each variable can also come from a file, with the suffix `_FILE`. This is for Docker secrets.
@@ -184,24 +179,24 @@ Pages: [Configuration](../guide/configuration.md), [Commands](../guide/commands.
 
 ## Logs, metrics and health
 
-Page: [Logs, metrics and health](../guide/observability.md).
+Page: [Logs, metrics and health](../docs/docs/guide/observability.md).
 
 - The first version has logs, metrics and health checks. It has **no traces**. The library for traces adds 7.4 MB to the binary.
 - Metrics are off until you set `METRICS_ADDRESS`. They have their own port.
-- `/readyz` checks the state of the process, not the database. See [the reason](../guide/observability.md#check-the-health).
+- `/readyz` checks the state of the process, not the database. See [the reason](../docs/docs/guide/observability.md#check-the-health).
 - Each request has an ID. All log lines and jobs that it starts have the same ID.
 - New library: the Prometheus client. It adds 3.9 MB and 10 modules.
 
 ## Interfaces
 
-Page: [Interfaces](../reference/interfaces.md).
+Page: [Interfaces](../docs/docs/reference/interfaces.md).
 
 - The page Interfaces is the complete list. If a method is not there, gusset does not call it.
 - The guides explain the methods. The page has only the signatures.
 
 ## Packages and versions
 
-Pages: [Go packages](packages.md), [Versions and release](releases.md).
+Pages: [Go packages](../docs/docs/project/packages.md), [Versions and release](releases.md).
 
 - gusset is one framework for web servers and background work. Its parts are not made for separate use. _Your idea._
 - The rule for its contents: gusset has what almost each web application needs, and nothing that is different in each application.
@@ -214,7 +209,7 @@ Pages: [Go packages](packages.md), [Versions and release](releases.md).
 
 ## Upgrade
 
-Page: [Upgrade](upgrade.md).
+Page: [Upgrade](../docs/docs/project/upgrade.md).
 
 - Before version 1, a change that breaks applications increases the second number: `0.3.0` to `0.4.0`. Each other change increases the third number.
 - gusset never changes the tables of your application. It changes only its own tables, for jobs and schedules.
@@ -222,12 +217,13 @@ Page: [Upgrade](upgrade.md).
 
 ## Documentation and AI agents
 
-Page: [Agent guide](agent-guide.md).
+Pages: [For AI agents](../docs/docs/guide/agents.md), [Agent guide](agent-guide.md).
 
-- This site is the only source. The guide for AI agents uses the same pages, not a second text.
+- The pages of the site are the only source for a user and for an AI agent. There is no second text.
 - The pages are files in the Go module. An agent thus always reads the version that the project uses.
-- `AGENTS.md` in the project has less than 200 lines. It has the rules, one complete feature and a list of the pages.
-- Each code example on this site is a part of a program that CI compiles.
+- One page of the guide is for AI agents, and is sufficient for a normal feature. `AGENTS.md` in a project only points to it. _You approved this._
+- The site has only pages for a user. The pages for the work on gusset are in the folder `contributing`. _You approved this._
+- Each code example on the site is a part of a program that CI compiles.
 - The pages have three forms: tutorial, guide and reference. All decisions are on this page. _You approved this._
 - The pages and the code use known terms, such as rate limit, CORS and validation. _You decided this._
 
@@ -257,6 +253,6 @@ Page: [Proposal: sync API](sync.md).
 
 Why later:
 
-1. A browser does not need it. It loads its data again at each connect. See [Live events](../guide/live-events.md).
+1. A browser does not need it. It loads its data again at each connect. See [Live events](../docs/docs/guide/live-events.md).
 2. The difficult part is the client: a local database and its updates. gusset has no client library.
 3. You can add it later without a change to existing routes, events or tables. It needs one more column in each synced table.

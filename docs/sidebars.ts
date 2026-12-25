@@ -1,10 +1,10 @@
 import type { SidebarsConfig } from "@docusaurus/plugin-content-docs";
 
-const group = (label: string, items: string[], collapsed = false) => ({ type: "category" as const, label, items, collapsed });
+const group = (label: string, items: string[]) => ({ type: "category" as const, label, items, collapsed: false });
 
 const sidebars: SidebarsConfig = {
   docs: [
-    group("Start", ["index", "guide/getting-started", "guide/move", "project/template"]),
+    group("Start", ["index", "guide/getting-started", "guide/move", "project/template", "guide/agents"]),
     group("Concepts", ["guide/application", "guide/processes"]),
     group("HTTP", [
       "guide/routes",
@@ -32,20 +32,6 @@ const sidebars: SidebarsConfig = {
       "project/packages",
       "reference/libraries",
     ]),
-    group(
-      "About gusset",
-      [
-        "project/decisions",
-        "project/build",
-        "project/test-list",
-        "project/quality",
-        "project/agent-guide",
-        "project/agent-test",
-        "project/releases",
-        "project/sync",
-      ],
-      true,
-    ),
   ],
 };
 
