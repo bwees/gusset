@@ -42,6 +42,7 @@ Test a service through its route. The test has the same length, and it also chec
 | A schedule or a delay | [`a.Advance`](testing-background-work.md#move-the-time) |
 | A query of a repository | `a.Get[*repositories.TaskRepository]()`, then the method |
 | A command | `a.Command` |
+| A service with many rules, and no database | [A small application](#test-one-service-alone) with this service |
 | A function that only calculates, such as `sortByDueDate` | The function. You need nothing from gusset. |
 
 ## Write the test package
@@ -184,6 +185,23 @@ func (m *Mailer) Send(_ context.Context, to, subject, text string) error {
 Use a fake only when the real system is outside of your machine, costs money, or gives different results. Do not make a fake for a repository that uses the database, because a query with an error must fail the test.
 
 Only an interface can get a fake. The compiler does not accept a different struct for `*repositories.TaskRepository`. gusset refuses a fake that nothing uses. So a test never sends a real mail because a method has a wrong signature. gusset still builds the real `MailClient`, but nothing uses it. A fake also replaces a constructor that returns the interface, such as `NewStorage`.
+
+## Test one service alone
+
+Some components have no constructor that you can call, such as `*session.Sessions`, `*gusset.Events` and `*gusset.Clock`. To test a service that needs one of them, start a small application. It has only this service, and the modules that it needs:
+
+```go source="sessions_test.go"
+func TestAGuest(t *testing.T) {
+	a := gussettest.New(t, func(struct{}) gusset.App {
+		return gusset.App{Modules: []gusset.Module{
+			session.Module[Session](session.Config{}),
+			{Name: "test", Layers: gusset.Layers{"all": {NewSessionsInMemory, NewGuestService}}},
+		}}
+	})
+	guests := a.Get[*GuestService]()
+```
+
+`NewSessionsInMemory` makes a [`session.Store`](sessions.md#write-the-queries) with a map. This test needs no database, no route and no configuration. It does not test your queries, so prefer the route for a service of a real application.
 
 ## Test a command
 

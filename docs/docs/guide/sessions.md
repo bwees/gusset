@@ -20,13 +20,19 @@ type Session struct {
 }
 ```
 
-gusset fills these three fields. Make an index for `TokenHash`, because each request looks for it:
+gusset fills these three fields:
 
 | Field | Meaning |
 |---|---|
 | `TokenHash string` | The hash of the token. A backup of the database thus has no usable token. |
 | `StartedAt time.Time` | The time of the sign-in |
 | `UsedAt time.Time` | The time of the last request, with a precision of 1 hour |
+
+Each request looks for `TokenHash`, so make a unique index for it. `session.Fields` has no tags for an ORM. If your ORM makes the tables from your structs, run this statement after it:
+
+```sql
+CREATE UNIQUE INDEX IF NOT EXISTS sessions_token_hash ON sessions (token_hash);
+```
 
 Then add the module with this struct, and `session.Config` to your configuration:
 
@@ -151,3 +157,4 @@ If the old sessions live longer than `SESSION_IDLE` without use, set `used_at` t
 
 - [Example: passwords and sessions](passwords-and-sessions.md): see the complete sign-in.
 - [Test the sign-in](testing.md#test-the-sign-in): `a.Advance(90 * 24 * time.Hour)` ends a session.
+- [Test one service alone](testing.md#test-one-service-alone): a service with `*session.Sessions`, and no database.
