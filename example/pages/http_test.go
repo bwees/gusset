@@ -63,6 +63,7 @@ func (c *TaskController) RegisterRoutes(r *web.Router) {
 		Access: web.Public(),
 		Also:   []int{http.StatusOK},
 	})
+	r.Get("/changes", c.changes, web.Route{Access: web.Public()})
 	r.Post("/busy", c.busy, web.Route{Access: web.Public()})
 	r.Get("/s/{token}/file", c.shared, web.Route{Access: web.Public(), Root: true})
 	r.Handle("GET /files/{name}", http.HandlerFunc(c.file), web.Route{Access: web.SignedIn()})
@@ -140,6 +141,41 @@ func (c *TaskController) busy(context.Context, gusset.None) (gusset.None, error)
 	return gusset.None{}, &apperr.Error{Kind: apperr.KindTooManyRequests, RetryAfter: time.Minute}
 }
 
+type ChangeType string
+
+const (
+	TaskAdded   ChangeType = "TaskAdded"
+	TaskRemoved ChangeType = "TaskRemoved"
+)
+
+func (ChangeType) Values() []ChangeType { return []ChangeType{TaskAdded, TaskRemoved} }
+
+type Added struct {
+	Title string `json:"title"`
+}
+
+type Removed struct {
+	ID int `json:"id"`
+}
+
+type Change struct {
+	Type ChangeType `json:"type"`
+	Data any        `json:"data"`
+}
+
+func (Change) Variants() map[ChangeType]any {
+	return map[ChangeType]any{TaskAdded: Added{}, TaskRemoved: Removed{}}
+}
+
+func (c *TaskController) changes(ctx context.Context, in gusset.None) (web.Lines[Change], error) {
+	return web.Lines[Change]{Write: func(add func(Change) error) error {
+		if err := add(Change{TaskAdded, Added{"Water the roses"}}); err != nil {
+			return err
+		}
+		return add(Change{TaskRemoved, Removed{7}})
+	}}, nil
+}
+
 func TestRoutesOfThePages(t *testing.T) {
 	browser := gussettest.New(t, func(c noConfig) gusset.App {
 		return gusset.App{Modules: []gusset.Module{web.Module(c.Web), {Name: "todo", Layers: gusset.Layers{"controller": {
@@ -156,6 +192,9 @@ func TestRoutesOfThePages(t *testing.T) {
 	}
 	if got := browser.With("X-Time-Zone", "Europe/Berlin").Get[string]("/today", nil); got != "Europe/Berlin" {
 		t.Errorf("time zone %q", got)
+	}
+	if got := browser.Do("GET", "/changes", nil).Body.String(); got != `{"type":"TaskAdded","data":{"title":"Water the roses"}}`+"\n"+`{"type":"TaskRemoved","data":{"id":7}}`+"\n" {
+		t.Error(got)
 	}
 	if got := browser.Do("GET", "/tasks/export", nil); !strings.HasSuffix(got.Body.String(), "roses\n") || !strings.Contains(got.Header().Get("Content-Disposition"), "tasks.csv") {
 		t.Errorf("%v %s", got.Header(), got.Body)

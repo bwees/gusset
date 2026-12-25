@@ -802,6 +802,101 @@ func TestTheDocumentShowsTheRule(t *testing.T) {
 	}
 }
 
+type (
+	Shape      string
+	Format     uint8
+	Box[T any] struct {
+		Type Shape `json:"type"`
+		Data any   `json:"data"`
+	}
+	circle struct {
+		Radius int `json:"radius"`
+	}
+	cleared struct{}
+	Drawing struct {
+		Type Shape          `json:"type,omitzero"`
+		Data jsontext.Value `json:"data"`
+		Note string         `json:"note,omitzero"`
+	}
+	twoShapes struct {
+		Type  Shape `json:"type"`
+		Other Shape `json:"other"`
+		Data  any   `json:"data"`
+	}
+	oddShape struct {
+		Type Shape `json:"type"`
+		Data any   `json:"data"`
+	}
+	noShape struct {
+		Type Shape `json:"type"`
+		Data any   `json:"data"`
+	}
+	draw struct {
+		Format   Format    `json:"format"`
+		Allowed  []Format  `json:"allowed,omitzero"`
+		Drawings []Drawing `json:"drawings"`
+	}
+)
+
+func (Shape) Values() []Shape   { return []Shape{"circle", "cleared"} }
+func (Format) Values() []Format { return []Format{1, 2} }
+func (Drawing) Variants() map[Shape]any {
+	return map[Shape]any{"circle": circle{}, "cleared": cleared{}}
+}
+func (twoShapes) Variants() map[Shape]any { return map[Shape]any{"circle": circle{}} }
+func (Box[T]) Variants() map[Shape]any {
+	return map[Shape]any{"circle": struct {
+		Side T `json:"side"`
+	}{}}
+}
+func (noShape) Variants() map[Shape]any  { return nil }
+func (oddShape) Variants() map[Shape]any { return map[Shape]any{"a circle": circle{}} }
+
+func TestAUnionInJSONLines(t *testing.T) {
+	s := serve(t, web.Config{}, func(r *web.Router) {
+		r.Post("/draw", func(_ context.Context, in draw) (web.Response[web.Lines[Drawing]], error) {
+			lines := web.Lines[Drawing]{Write: func(add func(Drawing) error) error {
+				for _, drawing := range in.Drawings {
+					if err := add(drawing); err != nil {
+						return err
+					}
+					if drawing.Type == "error" {
+						return apperr.Conflict("the drawing changed")
+					}
+				}
+				return nil
+			}}
+			return web.Response[web.Lines[Drawing]]{Body: lines, Cookies: []*http.Cookie{{Name: "a", Value: "b"}}}, nil
+		}, web.Route{Access: web.Public(), ID: "draw", Status: 200})
+		r.Get("/box", func(context.Context, nothing) (Box[int], error) { return Box[int]{}, nil }, web.Route{Access: web.Public(), ID: "box"})
+	})
+
+	unknown := `{"type":"star","data":{"tips":5}}`
+	got := call(s, "POST", "/api/draw", `{"format":2,"allowed":[1,2],"drawings":[{"type":"circle","data":{"radius":1}},`+unknown+`]}`)
+	if want := `{"type":"circle","data":{"radius":1}}` + "\n" + unknown + "\n"; got.Code != 200 || got.Body.String() != want || got.Header().Get("Content-Type") != "application/jsonl" || got.Header().Get("Set-Cookie") != "a=b" {
+		t.Errorf("%d %s %v", got.Code, got.Body, got.Header())
+	}
+	if got := call(s, "POST", "/api/draw", `{"format":1,"drawings":[{"type":"error","data":null}]}`); got.Code != 409 || strings.Contains(got.Body.String(), `"data"`) || got.Header().Get("Set-Cookie") != "" {
+		t.Errorf("an error after the first line: %d %s", got.Code, got.Body)
+	}
+	if got := call(s, "POST", "/api/draw", `{"format":3,"drawings":[]}`); got.Code != 422 || got.fields() != "format must be one of 1, 2" {
+		t.Errorf("a wrong number: %d %s", got.Code, got.Body)
+	}
+
+	document := compact(t, call(s, "GET", "/api/openapi.json", "").Body.Bytes())
+	for _, want := range []string{
+		`"content":{"application/jsonl":{"schema":{"$ref":"#/components/schemas/Drawing"}}}`,
+		`"Drawing":{"discriminator":{"mapping":{"circle":"#/components/schemas/circleDrawing","cleared":"#/components/schemas/clearedDrawing"},"propertyName":"type"},` +
+			`"oneOf":[{"$ref":"#/components/schemas/circleDrawing"},{"$ref":"#/components/schemas/clearedDrawing"}],"x-union-type":{"$ref":"#/components/schemas/Shape"}}`,
+		`"circleDrawing":{"additionalProperties":false,"properties":{"data":{"$ref":"#/components/schemas/Circle"},"note":{"type":"string"},"type":{"const":"circle","type":"string"}},"required":["data","type"],"type":"object"}`,
+		`"data":{}`, `"circleBoxInt":{`, `"data":{"$ref":"#/components/schemas/CircleBoxIntData"}`, `"allowed":{"items":{"$ref":"#/components/schemas/Format"},"type":"array"}`, `"Shape":{"enum":["circle","cleared"],"type":"string"}`, `"Format":{"enum":[1,2],"type":"integer"}`,
+	} {
+		if !strings.Contains(document, want) {
+			t.Errorf("no %s in %s", want, document)
+		}
+	}
+}
+
 func TestStartupErrors(t *testing.T) {
 	type twice struct {
 		ID    int `path:"id"`
@@ -824,6 +919,18 @@ func TestStartupErrors(t *testing.T) {
 		`GET /y: GET /x has the same operation ID "ok". Set ID in web.Route`: func(r *web.Router) {
 			r.Get("/x", ok, web.Route{Access: web.Public()})
 			r.Get("/y", ok, web.Route{Access: web.Public()})
+		},
+		`GET /x: web_test.twoShapes has the method Variants, so it needs exactly one field with a json tag and the type web_test.Shape`: func(r *web.Router) {
+			r.Get("/x", func(context.Context, nothing) (twoShapes, error) { return twoShapes{}, nil }, web.Route{Access: web.Public(), ID: "x"})
+		},
+		`GET /x: web_test.noShape.Variants is empty`: func(r *web.Router) {
+			r.Get("/x", func(context.Context, nothing) (noShape, error) { return noShape{}, nil }, web.Route{Access: web.Public(), ID: "x"})
+		},
+		`POST /x: web_test.Drawing has the method Variants, so it must be a field of the input, and not the input`: func(r *web.Router) {
+			r.Post("/x", func(context.Context, Drawing) (int, error) { return 0, nil }, web.Route{Access: web.Public(), ID: "x"})
+		},
+		`GET /x: web_test.oddShape: the variant "a circle" must have only letters, digits, dots, hyphens and underscores`: func(r *web.Router) {
+			r.Get("/x", func(context.Context, nothing) (oddShape, error) { return oddShape{}, nil }, web.Route{Access: web.Public(), ID: "x"})
 		},
 		`GET /x: the handler has no name. Set ID in web.Route, or use a method`: func(r *web.Router) {
 			r.Get("/x", func(context.Context, nothing) (int, error) { return 0, nil }, web.Route{Access: web.Public()})

@@ -88,6 +88,9 @@ func Inspect(t reflect.Type, name, path string, types Types, doc *schema.Documen
 	if t.Kind() != reflect.Struct {
 		return nil, fmt.Errorf("the input %s must be a struct", t)
 	}
+	if schema.IsUnion(t) {
+		return nil, fmt.Errorf("%s has the method Variants, so it must be a field of the input, and not the input", t)
+	}
 	s := &Shape{t: t, name: cmp.Or(t.Name(), name)}
 	var complete []int // the index of an embedded struct that has one source as a whole
 	for _, f := range reflect.VisibleFields(t) {

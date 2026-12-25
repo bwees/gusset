@@ -56,6 +56,42 @@ If you know the exact number of bytes, set `Size`. The browser then shows the pr
 
 If the function `Write` returns an error, or writes a different number of bytes than `Size`, gusset ends the connection. The client then knows that the content is not complete.
 
+## Send JSON lines
+
+`web.Lines` is a list with one JSON value in each line. Use it if the client reads the values one after the other:
+
+```go source="http_test.go"
+func (c *TaskController) changes(ctx context.Context, in gusset.None) (web.Lines[Change], error) {
+	return web.Lines[Change]{Write: func(add func(Change) error) error {
+		if err := add(Change{TaskAdded, Added{"Water the roses"}}); err != nil {
+			return err
+		}
+		return add(Change{TaskRemoved, Removed{7}})
+	}}, nil
+}
+```
+
+gusset sends the lines after `Write` returns. An error thus becomes a normal error response, and a slow client does not hold a transaction of the database. All lines must fit in the memory. For more data, use a `web.Stream`.
+
+## Select the type of the data
+
+Sometimes one field says which data a different field has. Add the method `Variants`, with the data for each type:
+
+```go source="http_test.go"
+type Change struct {
+	Type ChangeType `json:"type"`
+	Data any        `json:"data"`
+}
+
+func (Change) Variants() map[ChangeType]any {
+	return map[ChangeType]any{TaskAdded: Added{}, TaskRemoved: Removed{}}
+}
+```
+
+The OpenAPI document then has a union, and a TypeScript client knows the type of `data` after it compares `type`. The struct needs exactly one field with the type of the map key, and one field with the type `any`, `jsontext.Value` or `json.RawMessage`. Data without fields becomes `unknown` in the client, so that you can add fields later.
+
+A field of an input can also have such a type. gusset then does not check it, because a new client can send a type that your server does not know. Your service decides what to do with it.
+
 ## Set a cookie or a header
 
 `web.Response` adds headers, cookies or a status to a body:
