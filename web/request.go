@@ -43,6 +43,7 @@ const (
 	schemeHTTP       = "http"
 
 	preflightAge = 10 * time.Minute
+	everyOrigin  = "*"
 
 	apiPolicy = "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox"
 )
@@ -161,35 +162,59 @@ func last(values []string) string {
 
 var errCrossOrigin = apperr.New(apperr.KindForbidden, "cross_origin", "a page of a different site sent this request")
 
-// otherOrigins refuses each change from a page of a different site, except the sites in Origins. Those also get CORS.
+// otherOrigins refuses each change and each WebSocket from a page of a different site, except the sites in Origins. Those also
+// get CORS. With everyOrigin, it refuses only a request that has a cookie, because the browser adds it without the page.
 func (s *server) otherOrigins(next http.Handler) (http.Handler, error) {
 	protection := http.NewCrossOriginProtection()
-	origins := make([]string, len(s.config.Origins))
-	for i, origin := range s.config.Origins {
+	origins := slices.Clone(s.config.Origins)
+	every := slices.Equal(origins, []string{everyOrigin})
+	for i, origin := range origins {
+		if every {
+			break
+		}
 		origins[i] = asBrowser(origin)
 		if err := protection.AddTrustedOrigin(origins[i]); err != nil || strings.Contains(origin, "*") {
-			return nil, fmt.Errorf("the origin %q must be a scheme and a host, such as https://app.example.com", origin)
+			return nil, fmt.Errorf("the origin %q must be a scheme and a host, such as https://app.example.com, or there is only *", origin)
 		}
 	}
-	s.live.origins = origins
-	protection.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fail(w, r, errCrossOrigin) }))
-	protected := protection.Handler(next)
+	protected := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		change := *r
+		if r.Header.Get("Upgrade") != "" {
+			change.Method = http.MethodPost // the protection permits each GET, and a page can read the answers of a WebSocket
+		}
+		if protection.Check(&change) != nil && (!every || r.Header.Get("Cookie") != "") {
+			fail(w, r, errCrossOrigin)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 	if len(origins) == 0 {
 		return protected, nil
 	}
 	share, err := cors.NewMiddleware(cors.Config{
 		Origins:                            origins,
-		Credentialed:                       true,
+		Credentialed:                       !every,
 		DangerouslyTolerateInsecureOrigins: true, // a home network can have no HTTPS
 		Methods:                            []string{http.MethodPut, http.MethodPatch, http.MethodDelete},
-		RequestHeaders:                     []string{"*"},
+		RequestHeaders:                     []string{"*", "Authorization"},
 		ResponseHeaders:                    []string{requestIDHeader, retryAfterHeader, "Content-Disposition", "Location", "Upload-Length", "Upload-Offset", "Tus-Resumable"},
 		MaxAgeInSeconds:                    int(preflightAge.Seconds()),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("WEB_ORIGINS: %w", err)
 	}
-	return share.Wrap(protected), nil
+	shared := share.Wrap(protected)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !every || r.Method != http.MethodOptions || r.Header.Get("Origin") == "" || r.Header.Get("Access-Control-Request-Method") == "" {
+			shared.ServeHTTP(w, r)
+			return
+		}
+		// Safari before 15.4 does not know the "*" of the library: https://caniuse.com/mdn-http_headers_access-control-allow-headers_wildcard
+		answer := &capture{header: w.Header()}
+		shared.ServeHTTP(answer, r)
+		w.Header()["Access-Control-Allow-Headers"] = r.Header.Values("Access-Control-Request-Headers")
+		w.WriteHeader(answer.status)
+	}), nil
 }
 
 var defaultPorts = map[string]string{schemeHTTP: ":80", schemeHTTPS: ":443"}
@@ -233,7 +258,7 @@ func (s *server) sendDocument(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(document)
 }
 
-// capture reads the answer of the mux for a request that no route takes.
+// capture reads an answer before the client gets it.
 type capture struct {
 	header http.Header
 	status int

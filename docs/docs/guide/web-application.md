@@ -54,7 +54,15 @@ WEB_ORIGINS=https://app.example.com,http://localhost:5173
 
 gusset then sends the CORS headers (cross-origin resource sharing). Pages of these origins can use all routes and [live events](live-events.md), with the cookies of the user. Add only sites that you control. A pattern such as `https://*.example.com` stops the startup.
 
-In the browser, tell `fetch` to send the cookie:
+For a public API, permit all sites with `WEB_ORIGINS=*`. Their pages can use a token, but no cookie: gusset refuses a change that has one.
+
+:::warning
+If a proxy signs the users in and sends a header with the user, do not use `*`. gusset does not see the cookie of the proxy, so a page of each site can act as the user.
+:::
+
+A browser sends the cookies with each WebSocket. If your application sets a cookie for the complete domain, such as `.example.com`, list the origins, because `*` then refuses the live events of `app.example.com`.
+
+With a list of origins, tell `fetch` in the browser to send the cookie. With `*`, do not set `credentials`:
 
 ```ts
 await fetch('https://api.example.com/api/projects', { credentials: 'include' });
@@ -72,7 +80,7 @@ The page can read the headers `X-Request-Id`, `Retry-After` and `Content-Disposi
 
 ### What gusset refuses
 
-A page of an origin that is not in the list cannot send a `POST`, `PUT`, `PATCH` or `DELETE`. It gets a 403 with the code `cross_origin`.
+A page of an origin that is not in the list cannot send a `POST`, `PUT`, `PATCH` or `DELETE`. It gets a 403 with the code `cross_origin`. The same applies to a WebSocket.
 
 The page can send a `GET`, but the browser does not show it the response. Your handler still runs. So a `GET` must never change data.
 

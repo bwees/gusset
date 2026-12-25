@@ -89,7 +89,6 @@ type endpoints struct {
 	bus     *events.Bus
 	counts  *rooms.Rooms
 	between gusset.Broadcaster // nil means one process
-	origins []string
 
 	all    []*Live
 	events map[string]reflect.Type
@@ -302,7 +301,7 @@ func (e *endpoints) check(c LiveConfig, only jobs.Work) error {
 			l.fail("Only is %q, and live events must reach the browsers of all processes. Add broadcast.Postgres()", only)
 		}
 		options := socketio.Options{
-			SignIn: l.signIn, Join: l.join, Leave: l.leave, Message: l.receive, Transports: texts(l.route.Transports), Origins: e.origins,
+			SignIn: l.signIn, Join: l.join, Leave: l.leave, Message: l.receive, Transports: texts(l.route.Transports),
 			Broadcaster: e.between, Topic: liveTopic + l.path,
 			Queue: c.Queue, WriteTimeout: c.WriteTimeout, PingInterval: c.PingInterval, PingTimeout: c.PingTimeout, CheckInterval: c.CheckInterval,
 		}

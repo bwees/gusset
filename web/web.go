@@ -47,6 +47,7 @@ type Config struct {
 	// Port is the default of the variable PORT. Set it in your code. Without it, the default is 8080.
 	Port uint16 `env:"-"`
 	// Origins are other sites whose pages can use this API with the cookies of the user, such as https://app.example.com.
+	// "*" is all sites, without cookies.
 	Origins []string `env:"ORIGINS"`
 	// TrustedProxies can set the X-Forwarded headers and X-Request-Id. The own machine always can.
 	TrustedProxies []netip.Prefix `env:"TRUSTED_PROXIES"`

@@ -77,7 +77,7 @@ Pages: [Routes](../guide/routes.md), [Input](../guide/input.md), [Output](../gui
 - gusset does not know the public address of the application. A link in a mail uses a variable of the application, because an attacker can write each `Host`.
 - Services return errors from the small package `apperr`. A service never imports `web`. *You approved the name.*
 - The API has no version in its path. Add fields and routes, and do not change old ones.
-- Pages of other origins cannot use the API. `WEB_ORIGINS` lists the exceptions, and it is the only setting for CORS. *You decided that CORS is in the first version.*
+- Pages of other origins cannot use the API. `WEB_ORIGINS` lists the exceptions, and it is the only setting for CORS, changes and WebSockets. `*` permits all pages, but never with a cookie, because the browser adds a cookie without the page. *You decided that CORS is in the first version.*
 - A route can have a rate limit for each client address, with the option `RateLimit`. *You decided this.* There is no limit for the complete server, because a proxy does this better.
 - The limits are in memory. With three web processes, a client can thus send three times as many requests.
 - Two libraries: `jub0bs/cors` for CORS and `golang.org/x/time/rate` for the limits. gzip and the static files use the standard library.
