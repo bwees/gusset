@@ -13,13 +13,14 @@ func NewCookie(name, value string, lifetime time.Duration) *http.Cookie {
 	return &http.Cookie{Name: name, Value: value, Path: "/", MaxAge: int(math.Floor(lifetime.Seconds())), HttpOnly: true, SameSite: http.SameSiteLaxMode}
 }
 
-// Token is the text after "Authorization: Bearer". Without it, it is the value of the cookie, or empty.
+// Token is the value of the cookie. Without it, it is the text after "Authorization: Bearer", or empty. The cookie is first,
+// because a proxy with its own sign-in can add its token to each request.
 func Token(r *http.Request, cookie string) string {
+	if c, err := r.Cookie(cookie); err == nil && c.Value != "" {
+		return c.Value
+	}
 	if scheme, token, _ := strings.Cut(r.Header.Get("Authorization"), " "); strings.EqualFold(scheme, "Bearer") {
 		return token
-	}
-	if c, err := r.Cookie(cookie); err == nil {
-		return c.Value
 	}
 	return ""
 }

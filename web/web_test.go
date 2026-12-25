@@ -437,6 +437,22 @@ func TestCookies(t *testing.T) {
 	}
 }
 
+func TestToken(t *testing.T) {
+	for _, test := range []struct{ cookie, header, want string }{
+		{"session=ann", "Bearer proxy", "ann"},
+		{"session=", "bearer key", "key"},
+		{"", "Bearer key", "key"},
+		{"other=x", "Basic key", ""},
+	} {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.Header.Set("Cookie", test.cookie)
+		r.Header.Set("Authorization", test.header)
+		if got := web.Token(r, "session"); got != test.want {
+			t.Errorf("%q, %q: %q, want %q", test.cookie, test.header, got, test.want)
+		}
+	}
+}
+
 func TestErrors(t *testing.T) {
 	logs := captureLogs(t, slog.LevelInfo)
 	full := apperr.New(apperr.KindConflict, "album_full", "the album is full")

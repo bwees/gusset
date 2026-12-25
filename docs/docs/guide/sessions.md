@@ -92,7 +92,7 @@ if err != nil {
 }
 ```
 
-`web.Token` returns the text after `Authorization: Bearer`, or the value of the cookie.
+`web.Token` returns the value of the cookie. Without the cookie, it returns the text after `Authorization: Bearer`. So the cookie also works behind a proxy that adds a token of its own to each request.
 
 Without a token, or with one that is unknown or too old, `Find` returns a 401. An error of the database is a 500, so a client does not sign the user out because of it.
 
