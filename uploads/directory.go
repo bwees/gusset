@@ -63,12 +63,12 @@ func (d directory) add(id string, i info) error {
 	if err != nil {
 		return err
 	}
-	for name, content := range map[string][]byte{d.data(id): nil, d.data(id) + infoSuffix: content} {
-		if err := errors.Join(os.WriteFile(name, content, 0o600), d.touch(name)); err != nil {
-			return err
-		}
+	data, err := os.Create(d.data(id)) // Save moves this file, so it has the mode of a normal file
+	if err != nil {
+		return err
 	}
-	return nil
+	name := d.data(id) + infoSuffix
+	return errors.Join(data.Close(), d.touch(d.data(id)), os.WriteFile(name, content, 0o600), d.touch(name))
 }
 
 func (d directory) find(id string) (*upload, error) {

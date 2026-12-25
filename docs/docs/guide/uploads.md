@@ -95,6 +95,7 @@ func (s *UploadService) Save(ctx context.Context, file NewFile, path string) err
 | A different error, or `apperr.Unavailable` | gusset keeps the file. The client asks again, and `Save` runs again. |
 
 - `Save` also runs again if the process stops before its end. So it must permit a second call, as [a job must](background-work.md#permit-a-second-run). Here, `Start` makes the ID, so a second call writes the same row and the same file.
+- The file has the mode of a normal new file, usually `0644`. The `umask` of the process changes it.
 - Make the move the last step of `Save`. If the file is gone and `Save` did not return `nil`, the client gets a 404 and sends the complete file again.
 - `Save` can run for two files at the same time. If two files must not make the same row, use a unique key in the database.
 - Do not use `apperr.Conflict` here. For a `tus` client, the status 409 means "ask again".
@@ -112,15 +113,21 @@ Use [`tus-js-client`](https://github.com/tus/tus-js-client) or [Uppy](https://up
 ```ts
 import { Upload } from 'tus-js-client';
 
-new Upload(file, {
+const upload = new Upload(file, {
   endpoint: `/api/tasks/${id}/files?name=${encodeURIComponent(file.name)}`,
   chunkSize: 50_000_000,
   retryDelays: [0, 1000, 3000, 10_000],
   onProgress: (sent, total) => show(sent / total),
   onSuccess: () => reload(),
-  onError: (error) => showError(error),
-}).start();
+  onError: (error) => {
+    if (navigator.onLine) return showError(error);
+    addEventListener('online', () => upload.start(), { once: true });
+  },
+});
+upload.start();
 ```
+
+`onError` runs after the last value of `retryDelays`. If the browser is offline, `tus-js-client` does not wait at all, and calls it at once. With the code above, the upload continues when the network is back.
 
 `chunkSize` must be smaller than the limit of your proxy. gusset ignores the option `metadata`, and does not support `parallelUploads`.
 
@@ -130,7 +137,8 @@ If the page is on a [different origin](web-application.md#use-a-different-origin
 
 | Event | What occurs |
 |---|---|
-| The connection is lost | The client asks for the last byte, and continues there |
+| The connection is lost | The client asks for the last byte, and continues there. It stops after the last value of `retryDelays`. |
+| The browser is offline | The client stops at once. Your `onError` starts it again. |
 | The connection hangs | The next request of the client stops the old one at once |
 | The server restarts | The client continues, also after a kill |
 | The client loses the last response | It asks again, and gets "complete". `Save` does not run again. |

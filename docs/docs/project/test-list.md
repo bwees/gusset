@@ -92,7 +92,7 @@ Tested:
 - The end after 24 hours without a new byte, with `Cancel`, and `DELETE`.
 - The access rule for each part, the ID of an upload at a different route, and no value of the application in a response.
 - The headers for a page of a different origin, a proxy that refuses `PATCH`, and the startup errors.
-- By hand: `tus-js-client` in Chromium 158, from a page of a different origin.
+- By hand: `tus-js-client` in Chromium 158, from a page of a different origin, and with a browser that is offline for 20 seconds.
 
 Not tested:
 
