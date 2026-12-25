@@ -17,10 +17,9 @@ A [component](../guide/application.md) is a struct in a layer. It has no require
 
 | Method | gusset calls it |
 |---|---|
-| `RegisterRoutes(r *web.Router)` | At startup, to collect the [routes](../guide/routes.md) |
+| `RegisterRoutes(r *web.Router)` | At startup, to collect the [routes](../guide/routes.md) and the [live events](../guide/live-events.md) |
 | `RegisterInputs(in *web.Inputs)` | At startup, to get the [sign-in](../guide/sign-in.md) and other values of a request |
 | `RegisterMiddleware(m *web.Middleware)` | At startup, to get the [functions around each request](../guide/middleware.md) |
-| `RegisterLive(l *web.Live)` | At startup, to collect the [live events](../guide/live-events.md) |
 | `RegisterHandlers(h *gusset.Handlers)` | At startup, to collect the handlers of [events](../guide/events.md), [jobs](../guide/background-work.md) and [schedules](../guide/schedules.md) |
 | `RegisterCommands(c *gusset.Commands)` | At startup, to collect the [commands](../guide/commands.md) |
 | `Migrate(ctx context.Context) error` | Before each `OnStart`, to [change the tables](../guide/database.md#create-and-change-the-tables) |
@@ -42,6 +41,7 @@ A wrong signature stops the startup, and so does an unknown name that starts wit
 | `r.Handle(pattern, handler, web.Route{})` | An [`http.Handler`](../guide/routes.md#use-a-normal-http-handler) |
 | `r.Uploads(path, start, save, cancel, web.Route{})`, with [`uploads.Module`](../guide/uploads.md) | `func(ctx context.Context, in In) (T, error)`, `func(ctx context.Context, item T, path string) error`, and `func(ctx context.Context, item T) error` or `nil` |
 | `r.WebApp(files)` | None. `files` is an `fs.FS`. |
+| `r.Live(path, web.LiveRoute{})` | None. It returns a `*web.Live`. |
 
 `Access` is required. [Web server](web.md#route-options) has all fields of `web.Route`.
 
@@ -60,9 +60,13 @@ A wrong signature stops the startup, and so does an unknown name that starts wit
 
 ### `web.Live`
 
+All calls are optional.
+
 | Call | Your function |
 |---|---|
-| `l.Connect(fn)`, required for live events, one time | `func(user U) []web.Room` |
+| `l.Connect(fn)`, at most one time | `func(user U) []web.Room` |
+| `l.On(name, fn)`, one time for each name | `func(ctx context.Context, conn *web.Connection, in In) (Out, error)` |
+| `l.OnJoinRoom(fn)` and `l.OnLeaveRoom(fn)`, each at most one time | `func(ctx context.Context, room web.Room) error` |
 | `l.Send(fn, web.LiveOptions{})` | `func(event E) ([]web.Room, D)` |
 | `l.Disconnect(fn)` | `func(event E) []web.Room` |
 

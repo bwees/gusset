@@ -4,11 +4,17 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/bwees/gusset/internal/input"
+	"github.com/bwees/gusset/web"
 
 	"github.com/coder/websocket"
 )
@@ -20,21 +26,23 @@ const (
 	connect       = "40"
 	disconnect    = "41"
 	event         = "42"
+	eventWithAck  = event + "0" // the client sends one event at a time, so one ID is sufficient
+	ack           = "430"
 	connectError  = "44"
 	marker        = connect + "/test," // the server answers after the events that wait for this client
 	markerAnswer  = connectError + "/test,"
-	liveTransport = "/api/socket.io/?EIO=4&transport=websocket"
+	liveTransport = "/?EIO=4&transport=websocket"
 )
 
 // Live is an open Socket.IO connection.
 type Live struct {
-	t      testing.TB
-	socket *websocket.Conn
+	t       testing.TB
+	socket  *websocket.Conn
+	answers chan string   // to the marker and to Emit
+	ended   chan struct{} // after the last hook of the server
 
 	mu     sync.Mutex
 	events []liveEvent
-	marked chan struct{}
-	ended  chan struct{}
 }
 
 type liveEvent struct {
@@ -42,19 +50,25 @@ type liveEvent struct {
 	data jsontext.Value
 }
 
-// Live connects as the browser of this client does. A refused connection fails the test.
-func (c *Client) Live() *Live {
+// Live connects to the endpoint with this path, as the browser of this client does. A refused connection fails the test. It
+// uses only WebSocket.
+func (c *Client) Live(path string) *Live {
 	c.t.Helper()
-	l := &Live{t: c.t, marked: make(chan struct{}, 1), ended: make(chan struct{})}
-	server := httptest.NewServer(c.handler)
+	l := &Live{t: c.t, answers: make(chan string, 1), ended: make(chan struct{})}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer close(l.ended)
+		c.handler.ServeHTTP(w, r)
+	}))
 	c.t.Cleanup(server.Close)
 	ctx, cancel := context.WithTimeout(c.t.Context(), liveWait)
 	defer cancel()
 	var err error
-	l.socket, _, err = websocket.Dial(ctx, server.URL+liveTransport, &websocket.DialOptions{HTTPHeader: c.headers(liveTransport)})
+	path = c.prefix + path + liveTransport
+	l.socket, _, err = websocket.Dial(ctx, server.URL+path, &websocket.DialOptions{HTTPHeader: c.headers(path)})
 	if err != nil {
 		c.t.Fatalf("live connection: %v", err)
 	}
+	l.socket.SetReadLimit(-1)
 	c.t.Cleanup(func() { _ = l.socket.CloseNow() })
 	_, _, _ = l.socket.Read(ctx) // the open packet
 	_ = l.socket.Write(ctx, websocket.MessageText, []byte(connect))
@@ -74,7 +88,7 @@ func orNothing(err error) any {
 }
 
 func (l *Live) read() {
-	defer close(l.ended)
+	defer func() { _ = l.socket.CloseNow() }()
 	for {
 		_, data, err := l.socket.Read(context.Background())
 		if err != nil {
@@ -85,8 +99,8 @@ func (l *Live) read() {
 			_ = l.socket.Write(context.Background(), websocket.MessageText, []byte(pong))
 		case text == disconnect:
 			return
-		case strings.HasPrefix(text, markerAnswer):
-			l.marked <- struct{}{}
+		case strings.HasPrefix(text, markerAnswer), strings.HasPrefix(text, ack):
+			l.answers <- strings.TrimPrefix(text, ack)
 		case strings.HasPrefix(text, event):
 			var parts []jsontext.Value
 			var e liveEvent
@@ -103,16 +117,75 @@ func (l *Live) read() {
 // catchUp waits until the client has each event that the server sent to it.
 func (l *Live) catchUp() (open bool) {
 	l.t.Helper()
-	_ = l.socket.Write(l.t.Context(), websocket.MessageText, []byte(marker))
+	_, open = l.ask(marker)
+	return open
+}
+
+func (l *Live) ask(packet string) (answer string, open bool) {
+	l.t.Helper()
+	_ = l.socket.Write(l.t.Context(), websocket.MessageText, []byte(packet))
 	select {
-	case <-l.marked:
-		return true
+	case answer = <-l.answers:
+		return answer, true
 	case <-l.ended:
-		return false
+		return "", false
 	case <-time.After(liveWait):
 		l.t.Fatal("the live connection does not answer")
-		return false
+		return "", false
 	}
+}
+
+// Emit sends an event to the function of Live.On, and returns its result. A problem fails the test.
+func (l *Live) Emit[Out any](name string, in any) (out Out) {
+	l.t.Helper()
+	if p := l.emit(name, in, &out); p != nil {
+		l.t.Fatalf("live event %s answers %d %s: %s %v", name, p.Status, p.Code, p.Detail, p.Errors)
+	}
+	return out
+}
+
+// Fails sends an event that the server must refuse with this code. It returns the error.
+func (l *Live) Fails(code, name string, in any) web.Problem {
+	l.t.Helper()
+	p := l.emit(name, in, new(any))
+	if p == nil || p.Code != code {
+		l.t.Fatalf("live event %s answers %+v\nwant the code %q", name, p, code)
+	}
+	return *p
+}
+
+func (l *Live) emit(name string, in, out any) (p *web.Problem) {
+	l.t.Helper()
+	if in == nil {
+		in = struct{}{}
+	}
+	data := jsontext.Value("{}")
+	r, err := input.NewRequest(l.t.Context(), http.MethodPost, "/", in)
+	if err == nil && r.Body != nil {
+		data, err = io.ReadAll(r.Body)
+	}
+	packet, wrong := json.Marshal([]any{name, data})
+	if err := errors.Join(err, wrong); err != nil {
+		l.t.Fatalf("live event %s: %v", name, err)
+	}
+	answer, open := l.ask(eventWithAck + string(packet))
+	if !open {
+		l.t.Fatalf("live event %s: the server ended the connection", name)
+	}
+	var parts []jsontext.Value
+	if err := json.Unmarshal([]byte(answer), &parts); err != nil || len(parts) == 0 {
+		l.t.Fatalf("live event %s answers %s", name, answer)
+	}
+	if len(parts) == 1 {
+		p = &web.Problem{}
+		err = json.Unmarshal(parts[0], p)
+	} else {
+		err = json.Unmarshal(parts[1], out)
+	}
+	if err != nil {
+		l.t.Fatalf("live event %s: the answer is not a %T: %v", name, out, err)
+	}
+	return p
 }
 
 // Events are the events with this name that the client received, in order.
@@ -137,3 +210,12 @@ func (l *Live) Events[E any](name string) []E {
 
 // Closed reports whether the server ended the connection.
 func (l *Live) Closed() bool { l.t.Helper(); return !l.catchUp() }
+
+// Close loses the connection, and waits until the hooks of the server are done.
+func (l *Live) Close() {
+	l.t.Helper()
+	_ = l.socket.CloseNow()
+	if l.catchUp() {
+		l.t.Fatal("the live connection is still open")
+	}
+}

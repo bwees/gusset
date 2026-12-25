@@ -94,7 +94,7 @@ The time limits of requests and handlers use real time, and so do the checks of 
 `Live` opens a real Socket.IO connection with the session of the client:
 
 ```go title="services/project_test.go"
-screen := a.As(bob).Live()
+screen := a.As(bob).Live("/live")
 // ...
 a.Settle()
 // ...
@@ -110,6 +110,15 @@ if !screen.Closed() {
 	t.Error("the live connection is still open")
 }
 ```
+
+`Emit` sends an event to a function of [`On`](live-events.md#receive-events-from-the-client) and returns its result. `Fails` expects an error, as for a route:
+
+```go source="live_test.go"
+ann.Emit[gusset.None]("openProject", OpenProject{ProjectID: "7"})
+bob.Fails("not_found", "openProject", OpenProject{ProjectID: "7"})
+```
+
+`Close` loses the connection. After it, and after `Closed`, the hooks `OnLeaveRoom` are done. The test kit uses only WebSocket.
 
 ## Next
 

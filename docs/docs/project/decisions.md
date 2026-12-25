@@ -140,9 +140,13 @@ Pages: [Jobs](../guide/background-work.md), [Schedules and long tasks](../guide/
 
 Page: [Live events](../guide/live-events.md).
 
-- gusset has its own small Socket.IO server. It supports only WebSocket. *You approved this.*
+- gusset has its own small Socket.IO server, with long-polling and WebSocket. *You approved this.* The Go library that we tested keeps unlimited data for a slow client, and it loses events when a proxy repeats a poll. WebTransport needs HTTP/3, and few proxies support it.
+- An endpoint is a route, `r.Live`, with a path and an access rule. *You approved this.*
+- A client can send events. Its rooms change only in a function of the server. *You approved this.*
+- The hooks run for each connection that joins or leaves a room, and not for the first or the last one. The numbers are for one process. *You approved this.*
+- gusset does not send a poll to a different process. This is the work of the proxy. *You approved this.*
 - A browser does not get the events that it missed. It loads its data again after each connect. *You approved this.*
-- One controller method, `RegisterLive`, lists each event that goes to browsers and who gets it.
+- One controller lists each event that goes to browsers and who gets it.
 - Many processes need the module `broadcast.Postgres()`, and no other server, such as Redis. It uses `LISTEN` and `NOTIFY`.
 - Live events are a normal handler of an [event](../guide/events.md). They do not need jobs or `river.Module`. *You approved this.*
 - No new library. The server uses `coder/websocket`, and Postgres uses `pgx`.

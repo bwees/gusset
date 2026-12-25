@@ -169,22 +169,25 @@ Not tested:
 
 Tested:
 
-- **Official client 4.8.4:** sign-in, refusal, event, reconnect, end of a session. With 20 clients, 5,000 events and about 40 forced losses, no client missed an event after `connect`.
+- **Official client 4.8.4,** with only WebSocket, with only long-polling, and with the change from one to the other: sign-in, refusal, event, answer, reconnect, end of a session. With 20 clients, 5,000 events and about 40 forced losses, no client missed an event after `connect`.
 - A different struct for the browser, and a different name for an event.
 - One event for a connection in two rooms, and none for a different user.
 - Commit and rollback, with jobs in memory.
 - A slow client is closed, and a fast client gets each event.
-- A missing pong, a wrong origin, long-polling, an event that is too large.
+- A missing pong, a wrong origin, a transport that is not permitted, an event that is too large, a poll that arrives two times.
+- Long-polling from a page of an origin in `WEB_ORIGINS`, and from a different one.
+- An event from a client: its input, its answer, a problem, a panic, and an unknown name. The first data comes before a newer event.
+- The hooks and the numbers: a new connection, a change of the room, an error, a lost connection, a slow client, the end of the server, and a repeated check without a change.
 - The check of the sign-in: new rooms, a database error, and an expired session.
 - **Postgres 18, two listeners:** commit, rollback, two equal messages, a message of 720 KB, and a killed `LISTEN` connection.
-- Two servers on one Postgres: an event with 40 KB and the end of a session reach both.
+- Two complete applications on one Postgres: the end of a session in one closes the connection in the other.
 - Two complete applications with the test kit on one Postgres: a browser of the second one gets an event that the first one publishes in `gusset.Tx`, and nothing after a rollback.
 - The OpenAPI document, and the TypeScript types with a wrong name and a wrong field.
 - The startup errors of live events, except the one for `Only`.
 
 Not tested:
 
-- A real browser with a cookie, and a reverse proxy.
+- A real browser with a cookie. A reverse proxy in the tests: one time, by hand, Envoy with three processes and sticky sessions worked for long-polling and the change to WebSocket.
 - The Swift, Kotlin and Dart clients.
 - The startup error for `Only` without `broadcast.Postgres()`.
 - More than 2,000 connections. With 2,000, one event to all took 15 ms on one machine.

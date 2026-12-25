@@ -89,7 +89,7 @@ func TestResetPassword(t *testing.T) {
 	a := todotest.New(t)
 	ann := a.User(schema.User{})
 	device := a.As(ann)
-	screen := device.Live()
+	screen := device.Live("/live")
 
 	out, err := a.Command("reset-password", ann.Email)
 	if err != nil {

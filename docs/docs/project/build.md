@@ -47,6 +47,7 @@ An arrow goes only down. No internal package imports a public one, except `apper
 | `input` | The tags of an input struct, in both directions: a request to a struct, and a struct to a request |
 | `schema` | JSON schemas, the check of a value, and the OpenAPI document. Only this package imports Huma. |
 | `socketio` | The protocol of Socket.IO, the rooms and the slow clients |
+| `rooms` | The numbers of all endpoints, for `gusset.LiveRooms` |
 | `pgbroadcast` | `LISTEN` and `NOTIFY`, with large messages and a lost connection |
 | `metrics`, `logs` | Prometheus, and the form of a log line |
 | `uploads` | The connection between `r.Uploads` in `web` and the module `gusset/uploads`. An application without the module thus does not contain `tusd`. |

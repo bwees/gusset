@@ -38,7 +38,8 @@ func (c *controller) RegisterInputs(in *web.Inputs) {
 	in.SignIn(func(context.Context, *http.Request) (user, error) { return user{"ann"}, nil })
 }
 
-func (c *controller) RegisterLive(l *web.Live) {
+func (c *controller) RegisterRoutes(r *web.Router) {
+	l := r.Live("/live", web.LiveRoute{Access: web.SignedIn()})
 	l.Connect(func(user) []web.Room { return []web.Room{"ann"} })
 	l.Send(func(e changed) ([]web.Room, changed) { return []web.Room{"ann"}, e })
 }
@@ -79,7 +80,7 @@ func TestEventsReachAllProcessesAfterTheCommit(t *testing.T) {
 
 	one := gussettest.New(t, application(open, "", broadcast.Postgres()))
 	other := gussettest.New(t, application(open, "", broadcast.Postgres()))
-	screen := other.Visitor().Live()
+	screen := other.Visitor().Live("/live")
 	publish := func(text string, result error) error {
 		return gusset.Tx(t.Context(), one.Get[*sql.DB](), func(ctx context.Context) error {
 			return errors.Join(one.Get[*gusset.Events]().Publish(ctx, changed{text}), result)

@@ -17,7 +17,7 @@ func TestShareAProject(t *testing.T) {
 	byID := services.ProjectByID{ID: garden.ID}
 	a.As(bob).Fails("not_found", "GET", "/projects/{id}", byID)
 
-	screen := a.As(bob).Live()
+	screen := a.As(bob).Live("/live")
 	a.As(ann).Post[gusset.None]("/projects/{id}/members", services.ShareProject{ID: garden.ID, UserID: bob.ID})
 	a.Settle()
 

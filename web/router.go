@@ -27,6 +27,7 @@ const (
 type Router struct {
 	document   *schema.Document
 	inputs     *Inputs
+	live       *endpoints
 	clock      *clock.Clock
 	mux        *http.ServeMux
 	files      fs.FS             // of the web application

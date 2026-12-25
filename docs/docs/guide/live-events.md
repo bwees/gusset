@@ -14,7 +14,8 @@ return s.events.Publish(ctx, events.NotificationCreated{UserID: e.UserID, Text: 
 One controller has the list of everything that leaves:
 
 ```go title="controllers/live.go"
-func (c *LiveController) RegisterLive(l *web.Live) {
+func (c *LiveController) RegisterRoutes(r *web.Router) {
+	l := r.Live("/live", web.LiveRoute{Access: web.SignedIn()})
 	l.Connect(func(user services.CurrentUser) []web.Room {
 		return []web.Room{web.Room(user.ID.String()), web.Room(user.Session.ID.String())}
 	})
@@ -25,13 +26,15 @@ func (c *LiveController) RegisterLive(l *web.Live) {
 }
 ```
 
+`r.Live` is a [route](routes.md) with the address `/api/live`. `Access` says who can connect, as for each route. It is required, and all functions of `l` are optional.
+
 A **room** is a group of connections. `Connect` puts each new connection into rooms, here one for the user and one for the session. `Send` says which rooms get an event, and what the browser gets. If Bob has two open tabs, both are in his room, and both get the notification.
 
 A live event leaves only after the commit. A rollback removes it.
 
 ## Receive the events in the browser
 
-Use the official Socket.IO client. Set `transports`, because the server has no long-polling:
+Use the official Socket.IO client, with the path of your endpoint:
 
 ```ts title="web/src/lib/api/live.ts"
 import { io, type Socket } from 'socket.io-client';
@@ -41,15 +44,14 @@ type LiveEvents = components['schemas']['LiveEvents'];
 type ServerEvents = { [Name in keyof LiveEvents]: (data: LiveEvents[Name]) => void };
 
 export const socket: Socket<ServerEvents, Record<string, never>> = io({
-  path: '/api/socket.io',
-  transports: ['websocket'],
+  path: '/api/live',
 });
 
 socket.on('connect', () => loadAgain());
 socket.on('NotificationCreated', (e) => show(e.text));
 ```
 
-`loadAgain` and `show` are functions of your application.
+`loadAgain` and `show` are functions of your application. If the client also [sends events](#receive-events-from-the-client), `Record<string, never>` becomes the type of these events.
 
 **Load your data in `connect`.** The client calls it after the first connection and after each reconnect. A browser does not get the events that it missed, so it must load its data again.
 
@@ -59,7 +61,7 @@ This is sufficient, because gusset makes one promise: from `connect` until `disc
 
 ### Use the types
 
-The [OpenAPI document](api-document.md) has the schema `LiveEvents`, with a property for each event. `openapi-typescript` makes the types from it. A wrong event name or a wrong field is then a compiler error.
+The [OpenAPI document](api-document.md) has the schema `LiveEvents`, with a property for each event that the server sends. `openapi-typescript` makes the types from it. A wrong event name or a wrong field is then a compiler error.
 
 The clients for Swift, Kotlin and Dart have no typed events. Decode the data into the generated type.
 
@@ -81,13 +83,78 @@ These functions only calculate. If you need a query, do it in an event handler, 
 
 ## Select the rooms
 
-The server decides the rooms, from the signed-in user. A browser cannot ask for a room. Two rooms are sufficient for most applications: the user ID and the session ID.
+The server decides the rooms. `Connect` returns the ones that a connection always has. Two are sufficient for most applications: the user ID and the session ID.
 
-For a project with ten members, send to ten user IDs. Do not make a room for the project, because its members change. A connection in two of the rooms gets the event one time. If there are no rooms, nobody gets it. `web.Everyone` is the room of all signed-in connections.
+For a project with ten members, send to ten user IDs. Do not make a room for the project, because its members change. A connection in two of the rooms gets the event one time. If there are no rooms, nobody gets it. `web.Everyone` is the room of all connections of the endpoint.
+
+## Receive events from the client
+
+Most data goes to the server through a route. Use `On` when the client selects what it wants to see, such as the project that is open:
+
+```go source="live_test.go"
+func (c *LiveController) openProject(ctx context.Context, conn *web.Connection, in OpenProject) (gusset.None, error) {
+	if err := c.boards.Check(ctx, in.User.ID, in.ProjectID); err != nil {
+		return gusset.None{}, err
+	}
+	if err := conn.SetRooms(ctx, projectRoom(in.ProjectID)); err != nil {
+		return gusset.None{}, err
+	}
+	tasks, err := c.boards.Tasks(ctx, in.ProjectID)
+	if err != nil {
+		return gusset.None{}, err
+	}
+	return gusset.None{}, conn.Send(tasks)
+}
+```
+
+Bind it with `l.On("openProject", c.openProject)`. The input has the same [tags](input.md) as the input of a route, and also the user.
+
+- **`SetRooms`** replaces the rooms that this connection got from `SetRooms` before. The rooms from `Connect` stay. Without a room, it only leaves the old ones.
+- **`Send`** gives events to this connection only. The name and the data come from the `l.Send` of the same type. gusset ignores the rooms there.
+
+Other events for this connection wait until the function returns. So enter the room first, and then load the data: the client gets the first data before each newer event.
+
+```ts
+socket.on('connect', () => socket.emit('openProject', { projectId }, (problem, result) => { /* ... */ }));
+```
+
+`problem` is `null` after a success. Otherwise it is the same [JSON as from a route](errors.md). Send the event in `connect`, because a new connection has only the rooms from `Connect`.
+
+The function has 10 seconds. The events of one client run one after the other.
+
+## Know who is in a room
+
+`OnJoinRoom` and `OnLeaveRoom` run for each connection that joins or leaves a room:
+
+```go source="live_test.go"
+	l.OnJoinRoom(c.changed)
+	l.OnLeaveRoom(c.changed)
+// ...
+func (c *LiveController) changed(ctx context.Context, room web.Room) error {
+	slog.InfoContext(ctx, "room", "name", room, "connections", c.rooms.Connections(string(room)))
+	return nil
+}
+```
+
+`web.UserOf[CurrentUser](ctx)` returns the user, if the endpoint has one. The hooks do not run for `web.Everyone`.
+
+- `OnLeaveRoom` runs one time for each join, also after a lost connection, an expired sign-in and a shutdown. It cannot run after `kill -9`.
+- In a change of the rooms, the connection first joins the new ones, and then leaves the old ones.
+- While `OnJoinRoom` runs, the connection already counts, but it gets no events of the room. After an error, the connection is not in the room, and `OnLeaveRoom` does not run for it. `SetRooms` returns the error. For a room from `Connect`, the connection closes, and the client tries again.
+- A hook has 10 seconds. A slow one delays only its own connection.
+
+`*gusset.LiveRooms` is a component with the current numbers. A service can ask for it:
+
+- `Connections(room)` is the number of connections in a room. A user with two open tabs has two.
+- `Occupied()` has each room with a connection, and its number.
+
+Both know **only this process**. For the numbers of [many processes](processes.md), let each process write its own to the database at an interval.
 
 ## Sign a connection in
 
-`Connect` takes your user type. gusset finds the user with the same [sign-in function](sign-in.md) as for a route, so there is no second sign-in code. A browser sends its cookie. A mobile application sends the `Authorization` header. gusset ignores the `auth` option of the client.
+`Access` is `web.Public()`, `web.SignedIn()` or `web.Needs(permission)`. A public endpoint needs no sign-in, and `Connect` then cannot have the user.
+
+For the other two, gusset finds the user with the same [sign-in function](sign-in.md) as for a route, so there is no second sign-in code. A browser sends its cookie. A mobile application sends the `Authorization` header. gusset ignores the `auth` option of the client.
 
 If your web application is on a different origin, set [`WEB_ORIGINS`](web-application.md#use-a-different-origin). A page of an origin that is not in the list cannot connect.
 
@@ -97,7 +164,9 @@ If the server refuses or ends a connection, the client must sometimes [connect a
 
 `Disconnect` ends the connections of a room at once, in all processes. The example uses it for a [session that ended](sessions.md#end-a-session).
 
-gusset also does the sign-in of each open connection again every 5 minutes, as OWASP recommends. This check finds an expired session and a removed user. It also replaces the rooms, so a user who is no longer an administrator leaves the room for administrators. If the check fails because the database is not available, the connection stays until the next check.
+gusset also does the sign-in of each open connection again every 5 minutes, as OWASP recommends. This check finds an expired session and a removed user. It also replaces the rooms from `Connect`, so a user who is no longer an administrator leaves the room for administrators. If the check fails because the database is not available, the connection stays until the next check.
+
+The check does not know who can stay in a room from `SetRooms`. If a user loses the right to a room, end the connection with `Disconnect`. The client connects again only after `socket.connect()`.
 
 The check uses the session, so an open tab keeps the session active. A session can end in the same moment as a connect. The connection then lives until the next check, at most 5 minutes.
 
@@ -115,9 +184,17 @@ The browser sees the name of the Go type without its package, such as `Notificat
 l.Send(importReadyV2, web.LiveOptions{Name: "ImportReadyV2"})
 ```
 
-## Send data to the server
+## Select the transports
 
-Use a route. Live events go only from the server to the browser, and gusset ignores events from a client. A route has validation, an access rule and a response.
+A client of Socket.IO starts with HTTP long-polling and then changes to WebSocket. Some networks and devices permit only HTTP. The client then stays on long-polling. The promise above is the same for both.
+
+A client can limit itself with its option `transports`. The endpoint can limit all clients:
+
+```go
+r.Live("/live", web.LiveRoute{Access: web.Public(), Transports: []web.Transport{web.WebSocket}})
+```
+
+With only `web.WebSocket`, the JavaScript client needs `transports: ['websocket']`. With only `web.Polling`, there is no change to WebSocket.
 
 ## Use many processes
 
@@ -136,11 +213,11 @@ sequenceDiagram
   B-->>B: send to its browsers in the rooms
 ```
 
-Postgres commits the rows and the message together, also when the process stops at that moment. Sticky sessions are not necessary, because there is only WebSocket. A process without a web server can also send live events.
+Postgres commits the rows and the message together, also when the process stops at that moment. With long-polling, all requests of one connection must reach the same process. Set this in your proxy, or permit only `web.WebSocket`. A process without a web server can also send live events.
 
 If a process loses its connection to Postgres, it can miss messages. So it closes all its browser connections, and refuses new ones until the connection works again. Then the browsers connect and load their data.
 
 ## Next
 
 - [Limits of live events](../reference/background-work.md#limits-of-live-events): size, number and times.
-- [Test live events](testing-background-work.md#check-the-screen-of-a-user): open a connection in a test.
+- [Test live events](testing-background-work.md#check-the-screen-of-a-user): open a connection in a test, and send events.

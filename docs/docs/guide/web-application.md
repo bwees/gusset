@@ -60,6 +60,8 @@ In the browser, tell `fetch` to send the cookie:
 await fetch('https://api.example.com/api/projects', { credentials: 'include' });
 ```
 
+For [live events](live-events.md), set `withCredentials: true` in the Socket.IO client.
+
 An image from the API needs `<img crossorigin="use-credentials">`.
 
 :::warning
@@ -74,7 +76,7 @@ A page of an origin that is not in the list cannot send a `POST`, `PUT`, `PATCH`
 
 The page can send a `GET`, but the browser does not show it the response. Your handler still runs. So a `GET` must never change data.
 
-The page also cannot open a connection for live events.
+The page also cannot use live events.
 
 A program without a browser, such as a mobile application, has no origin. It always works.
 
