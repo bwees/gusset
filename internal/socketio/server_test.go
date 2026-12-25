@@ -492,7 +492,7 @@ func TestASlowClientDoesNotStopTheOthers(t *testing.T) {
 
 func TestAClientThatDoesNotReadInTimeIsSlow(t *testing.T) {
 	onEach(t, func(t *testing.T, transport string) {
-		slow := make(chan struct{}, 1)
+		slow := make(chan struct{}, 2)
 		s, server := start(t, socketio.Options{WriteTimeout: 50 * time.Millisecond, OnSlow: func() { slow <- struct{}{} }})
 		server.Start() // a real network, because the one in memory has no limit for its buffers
 		c := connect(t, server, transport, "ann")
@@ -502,20 +502,34 @@ func TestAClientThatDoesNotReadInTimeIsSlow(t *testing.T) {
 			}
 		}
 		if c, ok := c.wire.(*polling); ok {
-			s.ServeHTTP(stuck{httptest.NewRecorder()}, httptest.NewRequestWithContext(t.Context(), http.MethodGet, c.url, nil))
+			fill := func() {
+				for range 300 { // more than the queue
+					send(t, s, "Small", "ann")
+				}
+			}
+			s.ServeHTTP(stuck{httptest.NewRecorder(), fill}, httptest.NewRequestWithContext(t.Context(), http.MethodGet, c.url, nil))
 		}
 		select {
 		case <-slow:
 		case <-time.After(wait):
 			t.Error("the client is not slow")
 		}
+		if err := s.Close(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if len(slow) != 0 {
+			t.Error("one connection counts two times")
+		}
 	})
 }
 
 // stuck is the response to a client that does not read.
-type stuck struct{ *httptest.ResponseRecorder }
+type stuck struct {
+	*httptest.ResponseRecorder
+	duringWrite func()
+}
 
-func (stuck) Write([]byte) (int, error)        { return 0, os.ErrDeadlineExceeded }
+func (s stuck) Write([]byte) (int, error)      { s.duringWrite(); return 0, os.ErrDeadlineExceeded }
 func (stuck) SetWriteDeadline(time.Time) error { return nil }
 
 func TestAClientThatDoesNotAnswerAPingIsClosed(t *testing.T) {

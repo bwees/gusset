@@ -55,6 +55,7 @@ type Connection struct {
 	work    context.Context // ends before ctx when the client must still get the last packet
 	stop    context.CancelFunc
 	done    chan struct{}
+	slow    sync.Once
 
 	queue    chan []byte
 	held     [][]byte      // events from outside; nil outside of hold; guarded by server.mu
@@ -69,25 +70,22 @@ func (c *Connection) open(upgrades ...string) []byte {
 	return packet(packetOpen, map[string]any{"sid": c.id, "upgrades": upgrades, "pingInterval": opts.PingInterval.Milliseconds(), "pingTimeout": opts.PingTimeout.Milliseconds(), "maxPayload": maxClientPacket})
 }
 
+// tooSlow counts a connection one time, because its queue can be full while a write fails.
 func (c *Connection) tooSlow() {
-	slog.WarnContext(c.ctx, "live connection closed", "reason", "the client is too slow")
-	c.server.opts.OnSlow()
+	c.slow.Do(func() {
+		slog.WarnContext(c.ctx, "live connection closed", "reason", "the client is too slow")
+		c.server.opts.OnSlow()
+	})
 	c.cancel()
-}
-
-// tooMany is for a full queue. The queue of a closed connection can also be full, because nobody reads it.
-func (c *Connection) tooMany() {
-	if c.ctx.Err() == nil {
-		c.tooSlow()
-	}
 }
 
 // enqueue never blocks.
 func (c *Connection) enqueue(frame []byte) {
 	select {
 	case c.queue <- frame:
+	case <-c.ctx.Done(): // nobody reads the queue any more
 	default:
-		c.tooMany()
+		c.tooSlow()
 	}
 }
 
@@ -99,7 +97,7 @@ func (c *Connection) deliver(frame []byte) {
 	case len(c.held) < cap(c.queue):
 		c.held = append(c.held, frame)
 	default:
-		c.tooMany()
+		c.tooSlow()
 	}
 }
 
