@@ -111,6 +111,7 @@ Tested:
 - Sessions: the end after 90 days without use and after 400 days with use, a short time limit, the removal of old rows, one write each hour, an error of the store, and a rollback.
 - On Postgres, two applications with one table: a session of the first one works in the second one, and its end closes the live connection there.
 - An API key: its permissions, and a route that no key can use.
+- A cookie together with the token of a proxy, and an empty cookie.
 - A guest who cannot write, and a new password that ends sessions and live connections.
 - A user who changes the password. The sessions end, and the new password works.
 - The startup errors, except `web.Needs` without `Can`.
