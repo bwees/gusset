@@ -72,7 +72,7 @@ func run(configuration any, spec func(*clock.Clock, process.Info) app.Spec) erro
 	if name == serveCommand {
 		return serve(ctx, a)
 	}
-	return errors.Join(runCommand(ctx, a, configuration, &settings, name, args), a.Stop(context.WithoutCancel(ctx)))
+	return errors.Join(runCommand(ctx, a, configuration, settings, name, args), a.Stop(context.WithoutCancel(ctx)))
 }
 
 func serve(ctx context.Context, a *app.App) error {
@@ -88,13 +88,17 @@ func serve(ctx context.Context, a *app.App) error {
 	return a.Stop(context.WithoutCancel(ctx))
 }
 
-func runCommand(ctx context.Context, a *app.App, configuration, settings any, name string, args []string) error {
+func runCommand(ctx context.Context, a *app.App, configuration any, settings process.Settings, name string, args []string) error {
 	set, _ := app.Find[*command.Set](a)
 	switch name {
 	case helpCommand:
 		return set.Help(os.Stdout)
 	case configCommand:
-		return showConfig(os.Stdout, append(config.Describe(settings), config.Describe(configuration)...))
+		var port uint16
+		if web, found := app.Find[interface{ ConfiguredPort() uint16 }](a); found {
+			port = web.ConfiguredPort()
+		}
+		return showConfig(os.Stdout, append(settings.Describe(port), config.Describe(configuration)...))
 	case migrateCommand:
 		return a.Migrate(ctx)
 	}

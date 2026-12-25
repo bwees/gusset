@@ -37,9 +37,11 @@ type programConfig struct {
 	Host     string        `env:"HOST,required"`
 	Password gusset.Secret `env:"PASSWORD" envDefault:"hunter2"`
 	Only     gusset.Work   `env:"ONLY"`
+	Port     uint16        `env:"PORT_OF_PROGRAM"`
 }
 
 func newProgram(c programConfig) gusset.App {
+	c.Web.Port = c.Port
 	return gusset.App{Only: c.Only, Modules: []gusset.Module{web.Module(c.Web), {Name: "program", Layers: gusset.Layers{
 		"all": {func(jobs *gusset.Jobs) *operator { return &operator{jobs} }},
 	}}}}
@@ -111,8 +113,10 @@ func TestCommandsOfTheBinary(t *testing.T) {
 		"a wrong configuration": {[]string{"STOP_DELAY=soon"}, nil, 1, "", "error: the configuration is not correct:\nSTOP_DELAY=\"soon\" is not a duration, such as 24h or 10m\nHOST is not set\n"},
 		"a wrong Only":          {[]string{host, "ONLY=jobs"}, nil, 1, "", `error: Only is "jobs". Use "web", "background", or an empty text for both\n(.*\n)*`},
 		"config":                {[]string{host, "LOG_LEVEL=warn"}, []string{"config"}, 0, `VARIABLE +VALUE +DEFAULT\nLOG_LEVEL +WARN +INFO\nLOG_FORMAT +console +console\nMETRICS_ADDRESS *\nSTOP_DELAY +0s +0s\nPORT +8080 +8080\nWEB_ADDRESS *\n(.*\n)*HOST +a.example *\nPASSWORD +\[hidden\] +\[hidden\]\n(.*\n)*`, ""},
+		"config with a port":    {[]string{host, "PORT=2", "PORT_OF_PROGRAM=3"}, []string{"config"}, 0, `(.*\n)*PORT +2 +3\n(.*\n)*`, ""},
+		"health without PORT":   {[]string{host, "PORT_OF_PROGRAM=3"}, []string{"health"}, 1, "", "error: .*localhost:3/.*connection refused\n"},
 		"health without server": {[]string{host, "PORT=2", "WEB_ADDRESS=127.0.0.1:1"}, []string{"health"}, 1, "", "error: .*127.0.0.1:1/.*connection refused\n"},
-		"health with PORT":      {[]string{host, "PORT=2"}, []string{"health"}, 1, "", "error: .*localhost:2/.*connection refused\n"},
+		"health with PORT":      {[]string{host, "PORT=2", "PORT_OF_PROGRAM=3"}, []string{"health"}, 1, "", "error: .*localhost:2/.*connection refused\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

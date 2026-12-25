@@ -2,11 +2,13 @@
 package process
 
 import (
+	"cmp"
 	"fmt"
 	"log/slog"
 	"runtime/debug"
 	"time"
 
+	"github.com/bwees/gusset/internal/config"
 	"github.com/bwees/gusset/internal/jobs"
 	"github.com/bwees/gusset/internal/logs"
 )
@@ -17,11 +19,32 @@ type Settings struct {
 	LogFormat      logs.Format   `env:"LOG_FORMAT" envDefault:"console"`
 	MetricsAddress string        `env:"METRICS_ADDRESS"`
 	StopDelay      time.Duration `env:"STOP_DELAY" envDefault:"0s"`
-	Port           uint16        `env:"PORT" envDefault:"8080"`
+	Port           uint16        `env:"PORT"` // the application can have a default
 }
 
+const (
+	portName    = "PORT"
+	defaultPort = 8080
+)
+
 // Names are the variables in Settings.
-var Names = []string{"LOG_LEVEL", "LOG_FORMAT", "METRICS_ADDRESS", "STOP_DELAY", "PORT"}
+var Names = []string{"LOG_LEVEL", "LOG_FORMAT", "METRICS_ADDRESS", "STOP_DELAY", portName}
+
+// PortOr returns the default port, or the one of the application.
+func PortOr(ofApplication uint16) uint16 { return cmp.Or(ofApplication, defaultPort) }
+
+// Describe lists the variables for the command config.
+func (s Settings) Describe(portOfApplication uint16) []config.Variable {
+	port := PortOr(portOfApplication)
+	s.Port = cmp.Or(s.Port, port)
+	variables := config.Describe(&s)
+	for i := range variables {
+		if variables[i].Name == portName {
+			variables[i].Default = fmt.Sprint(port)
+		}
+	}
+	return variables
+}
 
 // Info is a component, so that each part can ask for it.
 type Info struct {
@@ -30,7 +53,7 @@ type Info struct {
 	Only           jobs.Work
 	MetricsAddress string
 	StopDelay      time.Duration
-	// Port is where the web server listens if the application has no address for it.
+	// Port is the variable PORT, or 0.
 	Port uint16
 	// WebAddress replaces the address of the web server in a test.
 	WebAddress string

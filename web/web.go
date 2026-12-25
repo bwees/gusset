@@ -40,8 +40,10 @@ const (
 
 // Config is a part of the configuration of the application, with the tag envPrefix:"WEB_".
 type Config struct {
-	// Address is where the server listens. The default is the port in the variable PORT, which is 8080 by default.
+	// Address is where the server listens. Without it, the server uses the variable PORT, and then Port.
 	Address string `env:"ADDRESS"`
+	// Port is the default of the variable PORT. Set it in your code. Without it, the default is 8080.
+	Port uint16 `env:"-"`
 	// Origins are other sites whose pages can use this API with the cookies of the user, such as https://app.example.com.
 	Origins []string `env:"ORIGINS"`
 	// TrustedProxies can set the X-Forwarded headers and X-Request-Id. The own machine always can.
@@ -79,7 +81,7 @@ type server struct {
 }
 
 func newServer(c Config, clk *clock.Clock, info process.Info, bus *events.Bus, m *metrics.Metrics) *server {
-	c.Address = cmp.Or(info.WebAddress, c.Address, fmt.Sprintf(":%d", info.Port))
+	c.Address = cmp.Or(info.WebAddress, c.Address, fmt.Sprintf(":%d", cmp.Or(info.Port, process.PortOr(c.Port))))
 	document := schema.NewDocument(info.Name, process.Version())
 	inputs := newInputs(document)
 	s := &server{
@@ -90,6 +92,9 @@ func newServer(c Config, clk *clock.Clock, info process.Info, bus *events.Bus, m
 	m.WatchLive(s.live.connections)
 	return s
 }
+
+// ConfiguredPort is for the command config.
+func (s *server) ConfiguredPort() uint16 { return s.config.Port }
 
 // Methods has RegisterInputs first, because a route needs the type of the user.
 func (s *server) Methods() []app.Method {
