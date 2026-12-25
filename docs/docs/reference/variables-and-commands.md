@@ -20,7 +20,7 @@ These variables work in each application. You do not add them to your struct. `g
 | `LOG_LEVEL` | `debug`, `info`, `warn`, `error` | `info` | [Logs](../guide/observability.md#write-a-log-line) |
 | `LOG_FORMAT` | `console`, `json` | `console` | [Logs](../guide/observability.md#write-a-log-line) |
 | `METRICS_ADDRESS` | An address, such as `:9090` | Not set: no metrics | [Metrics](../guide/observability.md#collect-metrics) |
-| `PORT` | A port, where the web server listens if [`WEB_ADDRESS`](web.md#environment-variables) is not set | `8080` | |
+| `PORT` | A port, where the web server listens if [`WEB_ADDRESS`](web.md#environment-variables) is not set | `8080`, or the [port of your application](web.md#environment-variables) | |
 | `STOP_DELAY` | A duration, such as `5s` | `0s` | [Shut down](../operate/deploy.md#shut-down) |
 
 An application with `web.Config` also has the [variables of the web server](web.md#environment-variables), and one with `session.Config` has the [time limits of a session](../guide/sessions.md#know-the-time-limits). `uploads.Config` has the [folder for the parts](../guide/uploads.md#add-the-module).

@@ -37,7 +37,7 @@ The tables of gusset do not change. On Postgres, the old and the new version can
 
 > **`index.html` is also the response to a request without `Accept: text/html`,** such as a health check of `/`. *No message.*
 
-> **`PORT` belongs to gusset.** *Startup error.* The web server uses `WEB_ADDRESS`, then `PORT`, and then `:8080`.
+> **`PORT` belongs to gusset.** *Startup error.* The web server uses `WEB_ADDRESS`, then `PORT`, and then `:8080`. To keep a different default, set `c.Web.Port`.
 > Before: a field with `env:"PORT"`, and code that makes the address from it
 > After: nothing
 

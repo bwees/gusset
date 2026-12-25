@@ -158,11 +158,14 @@ If the client accepts gzip, gusset compresses JSON of 1 KB or more.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `WEB_ADDRESS` | The variable [`PORT`](variables-and-commands.md#variables), and then `:8080` | Where the server listens |
+| `WEB_ADDRESS` | The variable [`PORT`](variables-and-commands.md#variables), then the field `Port`, and then `:8080` | Where the server listens |
 | `WEB_TRUSTED_PROXIES` | None | [Your proxies](../operate/proxy.md), such as `172.18.0.0/16` |
 | `WEB_ORIGINS` | None | [Other origins](../guide/web-application.md#use-a-different-origin) that can use the API, such as `https://app.example.com`. Capital letters and a default port have no effect. |
 
-The field `Live` has no variable. Set it in your code to change the [limits of live events](background-work.md#limits-of-live-events).
+Two fields have no variable. Set them in your code, before you call `web.Module(c.Web)`:
+
+- `Port` is the default of `PORT`, for example `c.Web.Port = 3000`.
+- `Live` has the [limits of live events](background-work.md#limits-of-live-events).
 
 ## OpenAPI document
 

@@ -215,7 +215,7 @@ Tested:
 
 - Each supported type, with a correct and a wrong value. The message names the variable, not the field. All errors are in one result.
 - The check tags: numbers, durations, lists, a secret and fixed values. An optional variable without a value, a wrong default and a wrong tag.
-- `PORT`, with and without `WEB_ADDRESS`.
+- `PORT`, with and without `WEB_ADDRESS`, and with a default of the application.
 - An empty variable, `_FILE`: the value, a missing file, and both variables.
 - A field without a tag, a variable with two fields, a type with two fields, and a variable of gusset.
 - `Secret` in the command `config`, also as a default, and a password in a URL.
