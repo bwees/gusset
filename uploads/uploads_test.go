@@ -200,6 +200,12 @@ func TestAnUploadContinuesAfterARestart(t *testing.T) {
 	if a.content("plan.txt") != text {
 		t.Errorf("%q", a.content("plan.txt"))
 	}
+	normal, _ := os.Create(filepath.Join(t.TempDir(), "normal"))
+	defer normal.Close()
+	want, _ := normal.Stat()
+	if got, err := os.Stat(filepath.Join(folder, "7-plan.txt")); err != nil || got.Mode() != want.Mode() {
+		t.Errorf("the saved file is %v, want %v", got, want.Mode())
+	}
 	// The client lost the last answer.
 	a.expect(a.send("HEAD", address, ""), 200, "15")
 	a.expect(a.part(address, 15, ""), 204, "15")
