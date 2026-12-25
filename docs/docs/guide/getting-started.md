@@ -7,7 +7,7 @@ description: Build a small server for notes, with a database, a job and a test.
 
 In this tutorial you build a server that saves notes. It checks each request, keeps the notes in SQLite, and counts the words in the background.
 
-You start with an empty folder, so that you see each part. For a real project, there will be a [template](../project/template.md).
+You start with an empty folder, so that you see each part. For a real project, use the [template](../project/template.md).
 
 You need Go 1.27 or later.
 

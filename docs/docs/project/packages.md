@@ -42,6 +42,6 @@ All other packages are `internal`, so that a new version can change them.
 | `prometheus/client_golang`                    | Metrics                                                              | Yes                |
 | `caarlos0/env`                                | Environment variables                                                | No                 |
 
-River has the license MPL-2.0. When you give a binary with `gusset/river` to other people, name where they find the source of River. The template has the file `THIRD_PARTY`.
+River has the license MPL-2.0. When you give a binary with `gusset/river` to other people, name where they find the source of River.
 
 The tests of gusset use the driver `ncruces/go-sqlite3`. It is in `go.mod`, but not in your binary unless you import it.

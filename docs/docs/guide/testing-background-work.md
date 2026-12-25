@@ -82,7 +82,7 @@ now := s.clock.Now()
 ```
 
 :::warning
-Do not call `time.Now()` in your application. In a test, it returns a year before 2035, so the result is wrong. The linter of the template refuses it.
+Do not call `time.Now()` in your application. In a test, it returns a year before 2035, so the result is wrong.
 :::
 
 gusset uses the clock for schedules and delays. Give it also to the code that sets `created_at`. Two rows can have an equal `created_at`. If their order is important, call `a.Advance(time.Second)` between them.

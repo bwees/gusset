@@ -23,7 +23,11 @@ A test follows the page from an empty folder: it builds the first step and the c
 
 ## Template
 
-CI of the template does what a new user does: make a project from the template, install, run all tasks, build the image, start it, and open the page in a browser.
+CI of the [template](template.md) runs its tests and builds the server and the web application.
+
+Not tested:
+
+- The image, and the page in a browser.
 
 ## Processes
 
