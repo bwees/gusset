@@ -201,12 +201,9 @@ func asBrowser(origin string) string {
 	return strings.TrimSuffix(origin, defaultPorts[scheme])
 }
 
-// serve selects live events, a route, the web application, or an error.
+// serve selects a route, the web application, or an error.
 func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 	switch handler, pattern := s.router.mux.Handler(r); {
-	case r.URL.Path == livePath && s.live.isUsed():
-		setRoute(r, livePath)
-		s.live.sockets.ServeHTTP(w, r)
 	case r.URL.Path == documentPath && r.Method == http.MethodGet:
 		s.sendDocument(w, r)
 	case pattern != "":

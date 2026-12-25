@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"reflect"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -22,6 +23,7 @@ import (
 	"github.com/bwees/gusset/internal/jobs"
 	"github.com/bwees/gusset/internal/metrics"
 	"github.com/bwees/gusset/internal/process"
+	"github.com/bwees/gusset/internal/rooms"
 	"github.com/bwees/gusset/internal/schema"
 	"github.com/bwees/gusset/internal/uploads"
 )
@@ -55,8 +57,8 @@ type Config struct {
 // Module is the web server.
 func Module(c Config) gusset.Module {
 	return gusset.Module{Name: "web", Layers: gusset.Layers{app.PartLayer: {
-		func(clk *clock.Clock, info process.Info, bus *events.Bus, m *metrics.Metrics) *server {
-			return newServer(c, clk, info, bus, m)
+		func(clk *clock.Clock, info process.Info, bus *events.Bus, counts *rooms.Rooms, m *metrics.Metrics) *server {
+			return newServer(c, clk, info, bus, counts, m)
 		},
 	}}}
 }
@@ -71,7 +73,7 @@ type server struct {
 	inputs     *Inputs
 	middleware *Middleware
 	router     *Router
-	live       *Live
+	live       *endpoints
 
 	handler     http.Handler // after Check
 	warnOfProxy sync.Once
@@ -80,16 +82,17 @@ type server struct {
 	address     string // after Start
 }
 
-func newServer(c Config, clk *clock.Clock, info process.Info, bus *events.Bus, m *metrics.Metrics) *server {
+func newServer(c Config, clk *clock.Clock, info process.Info, bus *events.Bus, counts *rooms.Rooms, m *metrics.Metrics) *server {
 	c.Address = cmp.Or(info.WebAddress, c.Address, fmt.Sprintf(":%d", cmp.Or(info.Port, process.PortOr(c.Port))))
 	document := schema.NewDocument(info.Name, process.Version())
 	inputs := newInputs(document)
+	live := &endpoints{bus: bus, counts: counts, events: map[string]reflect.Type{}}
 	s := &server{
 		config: c, info: info, metrics: m, document: document,
-		inputs: inputs, middleware: &Middleware{}, live: newLive(inputs, bus),
-		router: &Router{document: document, inputs: inputs, clock: clk, mux: http.NewServeMux(), operations: map[string]string{}, uploads: map[string]uploads.Route{}},
+		inputs: inputs, middleware: &Middleware{}, live: live,
+		router: &Router{document: document, inputs: inputs, live: live, clock: clk, mux: http.NewServeMux(), operations: map[string]string{}, uploads: map[string]uploads.Route{}},
 	}
-	m.WatchLive(s.live.connections)
+	m.WatchLive(func() int { return counts.Connections(string(Everyone)) })
 	return s
 }
 
@@ -105,7 +108,6 @@ func (s *server) Methods() []app.Method {
 			s.router.tag = tagOf(c)
 			c.RegisterRoutes(s.router)
 		}),
-		app.Calls(func(c interface{ RegisterLive(l *Live) }) { c.RegisterLive(s.live) }),
 		app.Finds(func(b gusset.Broadcaster) { s.live.between = b }),
 		app.Finds(func(e uploads.Engine) { s.router.engine = e }),
 	}
@@ -152,9 +154,7 @@ func (s *server) Start(ctx context.Context) error {
 			return err
 		}
 	}
-	if err := s.live.start(); err != nil {
-		return err
-	}
+	s.live.start()
 	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", s.config.Address)
 	if err != nil {
 		return errors.Join(err, s.live.stop(ctx))

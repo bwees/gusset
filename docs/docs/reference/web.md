@@ -32,6 +32,13 @@ r.Post("/auth/login", c.login, web.Route{
 | `Summary` | `string` | None | The text in the OpenAPI document |
 | `Deprecated` | `bool` | `false` | The mark in the OpenAPI document |
 
+`web.LiveRoute` is the second parameter of [`r.Live`](../guide/live-events.md):
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `Access` | `web.Access` | None, required | Who can connect |
+| `Transports` | `[]web.Transport` | Both | `web.WebSocket`, `web.Polling` |
+
 ## Input tags
 
 Each field of an input has one source.

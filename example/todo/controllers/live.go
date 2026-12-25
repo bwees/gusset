@@ -13,7 +13,8 @@ type LiveController struct{}
 
 func NewLiveController() *LiveController { return &LiveController{} }
 
-func (c *LiveController) RegisterLive(l *web.Live) {
+func (c *LiveController) RegisterRoutes(r *web.Router) {
+	l := r.Live("/live", web.LiveRoute{Access: web.SignedIn()})
 	l.Connect(func(user services.CurrentUser) []web.Room {
 		return []web.Room{web.Room(user.ID.String()), web.Room(user.Session.ID.String())}
 	})

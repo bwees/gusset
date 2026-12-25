@@ -18,15 +18,24 @@ const envClient = "GUSSET_TEST_SOCKETIO_CLIENT"
 
 func TestTheOfficialClient(t *testing.T) {
 	t.Parallel()
+	for name, transports := range map[string][]string{
+		"websocket": {socketio.WebSocket},
+		"polling":   {socketio.Polling},
+		"upgrade":   {socketio.Polling, socketio.WebSocket},
+	} {
+		t.Run(name, func(t *testing.T) { t.Parallel(); testTheOfficialClient(t, transports) })
+	}
+}
+
+func testTheOfficialClient(t *testing.T, transports []string) {
 	folder := os.Getenv(envClient)
 	if folder == "" {
 		t.Skip("set " + envClient)
 	}
 	b := &between{}
-	s := socketio.New(socketio.Options{Broadcaster: b, SignIn: signIn})
-	if _, err := s.Listen(); err != nil {
-		t.Fatal(err)
-	}
+	var s *socketio.Server
+	s = socketio.New(socketio.Options{Broadcaster: b, SignIn: signIn, Message: chooses(&s)})
+	s.Listen()
 	b.ready()
 
 	const events, losses = 5000, 40
@@ -57,16 +66,19 @@ func TestTheOfficialClient(t *testing.T) {
 	server := httptest.NewServer(mux)
 	defer server.Close()
 
-	cmd := exec.CommandContext(t.Context(), "node", "testdata/client.mjs", folder, server.URL)
+	cmd := exec.CommandContext(t.Context(), "node", append([]string{"testdata/client.mjs", folder, server.URL}, transports...)...)
 	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"step":"refused","value":["sign in first",false]}
+	last := transports[len(transports)-1]
+	want := `{"step":"refused","value":["sign in first",false]}
 {"step":"event","value":[{"n":1}]}
-{"step":"lost","value":"transport close"}
+{"step":"lost","value":"transport"}
 {"step":"again","value":false}
+{"step":"answer","value":null}
+{"step":"transport","value":"` + last + `"}
 {"step":"ended","value":["io server disconnect",false]}
 {"step":"storm","value":{"gaps":0,"behind":0}}
 `

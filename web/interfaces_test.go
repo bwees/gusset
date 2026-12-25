@@ -42,6 +42,7 @@ func (everyMethod) RegisterRoutes(r *web.Router) {
 	r.Put("/", fn, web.Route{Access: web.SignedIn(), ID: "put"})
 	r.Patch("/", fn, web.Route{Access: web.SignedIn(), ID: "patch"})
 	r.Delete("/", fn, web.Route{Access: web.Needs(Editor), ID: "delete"})
+	registerLive(r)
 	r.WebApp(fstest.MapFS{"index.html": {}})
 }
 
@@ -54,8 +55,12 @@ func (everyMethod) RegisterMiddleware(m *web.Middleware) {
 	m.Use(func(next http.Handler) http.Handler { return next })
 }
 
-func (everyMethod) RegisterLive(l *web.Live) {
+func registerLive(r *web.Router) {
+	l := r.Live("/live", web.LiveRoute{Access: web.SignedIn(), Transports: []web.Transport{web.Polling}})
 	l.Connect(func(user person) []web.Room { return nil })
+	l.On("name", func(ctx context.Context, c *web.Connection, in input) (string, error) { return "", nil })
+	l.OnJoinRoom(func(ctx context.Context, room web.Room) error { return nil })
+	l.OnLeaveRoom(func(ctx context.Context, room web.Room) error { return nil })
 	l.Send(func(e event) ([]web.Room, string) { return nil, "" }, web.LiveOptions{Name: "Event"})
 	l.Disconnect(func(e event) []web.Room { return nil })
 }

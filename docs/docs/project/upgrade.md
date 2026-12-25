@@ -21,6 +21,20 @@ An entry has this form:
 
 Before version 1, a change that breaks applications increases the second number: `0.3.0` to `0.4.0`. Each other change increases the third number.
 
+## To 0.3.0
+
+Stop the old version before you start the new one, or accept this effect: while both run, a live event reaches only the clients of its own version.
+
+> **Live events are a route.** *Startup error.* The clients use the new path. With the path `/socket.io`, they do not change.
+> Before: `func (c *LiveController) RegisterLive(l *web.Live) {`
+> After: `func (c *LiveController) RegisterRoutes(r *web.Router) {` and `l := r.Live("/socket.io", web.LiveRoute{Access: web.SignedIn()})`
+
+> **The test kit needs the path.** *Compiler error.*
+> Before: `a.As(bob).Live()`
+> After: `a.As(bob).Live("/socket.io")`
+
+> **The server accepts long-polling.** *No message.* With many processes, set sticky sessions in the proxy, or `Transports: []web.Transport{web.WebSocket}`. Clients with `transports: ['websocket']` do not change.
+
 ## To 0.2.0
 
 The tables of gusset do not change. On Postgres, the old and the new version can run together.

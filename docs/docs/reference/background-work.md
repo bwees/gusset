@@ -114,17 +114,16 @@ A `gusset.GaveUp` has the fields `ID`, `Handler`, `Payload`, `Error`, `Attempts`
 | Time between two checks of the sign-in | 5 minutes | The server does the sign-in again | `CheckInterval` |
 | JSON of one event | 1 MB | With `broadcast.Postgres()`, `Publish` returns an error, and the transaction rolls back. With one process, gusset writes a log line. | None |
 | Packet from a client | 16 KB | The server closes the connection | None |
-
-The path is always `/api/socket.io`. The server supports only WebSocket.
+| Time of a function of `On`, and of a hook | 10 s | Its `ctx` ends | None |
 
 ## Connection errors of live events
 
 | What the client sees | Reason | Does it try again? |
 |---|---|---|
 | `connect_error` with `error.data`, an error with status 401 or 403 | The sign-in refused the user | No. Call `socket.connect()` after the sign-in. |
-| `connect_error` "websocket error" | Wrong origin (403), or the server is not ready (503) | Yes |
+| `connect_error` "websocket error" or "xhr poll error" | Wrong origin (403), wrong transport (400), or the server is not ready (503) | Yes |
 | `disconnect` with "io server disconnect" | The session ended | No |
-| `disconnect` with "transport close" | Network failure, restart, or slow client | Yes |
+| `disconnect` with "transport close" or "transport error" | Network failure, restart, slow client, or a poll that reached a different process (400) | Yes |
 
 A browser adds the cookie for a page of each site. So the server compares the `Origin` of the browser with the host of the request. The same host can always connect. A client without `Origin`, such as a mobile application, also can. A reverse proxy must keep the `Host` header, or send [`X-Forwarded-Host`](../operate/proxy.md#if-gusset-refuses-your-own-site).
 
@@ -142,12 +141,15 @@ A browser adds the cookie for a page of each site. So the server compares the `O
 | `river.Module` without a constructor for `*sql.DB` | `river.engine needs *sql.DB, and no module builds it. Add its constructor to a layer` |
 | `Only` with jobs in memory | `Only is "web", but the jobs are in memory, and no other process gets them. Remove Only, or add river.Module(river.Postgres)` |
 | `Only` and an `EventEverywhere` handler, without the module | `Only is "web", and EventEverywhere handlers need all processes. Add broadcast.Postgres()` |
-| `Only` and live events, without the module | `Only is "web", and live events must reach the browsers of all processes. Add broadcast.Postgres()` |
-| `Send` without `Connect` | `a controller sends live events, and no controller calls live Connect. Say who can connect` |
-| Two `Connect` | `two controllers call live Connect. Remove one` |
-| The type in `Connect` has no sign-in | `live Connect needs services.CurrentUser, and no RegisterInputs resolves it` |
-| Two live events have one name | `two live events have the name "TasksDone". Give one a Name in web.LiveOptions` |
-| A name that Socket.IO uses | `live event name "connect" is reserved by Socket.IO` |
+| `Only` and live events, without the module | `live /api/live: Only is "web", and live events must reach the browsers of all processes. Add broadcast.Postgres()` |
+| Two `Connect` | `live /api/live: Connect is called two times. Remove one` |
+| Two functions for one hook | `live /api/live: OnJoinRoom or OnLeaveRoom is called two times. Remove one` |
+| The type in `Connect` has no sign-in | `live /api/live: Connect needs services.CurrentUser, and no RegisterInputs resolves it` |
+| The user in `Connect` of a public endpoint | `live /api/live: the endpoint is public, so Connect has no services.CurrentUser. Use web.SignedIn` |
+| Two functions for one event of the client | `live /api/live: On "openProject": it has two functions` |
+| An unknown transport | `live /api/live: unknown transport "udp". Use web.WebSocket or web.Polling` |
+| Two live events have one name | `live /api/live: two live events have the name "TasksDone". Give one a Name in web.LiveOptions` |
+| A name that Socket.IO uses | `live /api/live: live event name "connect" is reserved by Socket.IO` |
 
 These errors come at the first call:
 

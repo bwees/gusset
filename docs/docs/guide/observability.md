@@ -57,7 +57,7 @@ Prometheus then reads `http://<server>:9090/metrics`. The port is separate, so t
 | `gusset_live_connections` | | Browsers that are connected now |
 | `go_...`, `process_...` | | Memory, goroutines, CPU time |
 
-The label `http_route` is the pattern, such as `/api/projects/{id}`, and never the real path. An unknown path gets `none`. So a scanner that asks for random paths does not make new series. A live connection is not in the request metric, because it can be open for hours.
+The label `http_route` is the pattern, such as `/api/projects/{id}`, and never the real path. An unknown path gets `none`. So a scanner that asks for random paths does not make new series. The requests of live events are not in the request metric, because they can be open for hours.
 
 `gusset_jobs_waiting` and `gusset_jobs_oldest_seconds` read the storage of the jobs when Prometheus asks. With many processes on Postgres, each process shows the same value. Use `max`, not `sum`.
 

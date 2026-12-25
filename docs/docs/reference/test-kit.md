@@ -49,12 +49,15 @@ The web server listens on a free port of `127.0.0.1`, also when your configurati
 | `Send(request)` | Sends an `*http.Request` of your own with a complete path, for a [normal handler](../guide/routes.md#use-a-normal-http-handler) or an [upload in parts](../guide/uploads.md#test-an-upload) |
 | `Root()` | The same client, with the same cookies, for complete paths. Use it for a route with [`Root`](../guide/routes.md#use-a-short-address): `browser.Root().Do("GET", "/s/abc/file", nil)`. |
 | `With(name, value)` | A new client that also sends this header. It has no cookies. |
-| `Live()` | Opens a connection for live events |
+| `Live(path)` | Opens a WebSocket connection to an endpoint for [live events](../guide/live-events.md) |
 
 | Method of a live connection | What it does |
 |---|---|
 | `Events[T](name)` | Returns all events with this name that the client received. `T` is the type of the data. |
+| `Emit[Out](name, input)` | Sends an event, and returns the output in the type that you give. A problem fails the test. |
+| `Fails(code, name, input)` | Expects an error with this code, and returns it as `web.Problem` |
 | `Closed()` | Says if the server ended the connection |
+| `Close()` | Loses the connection, and waits for the hooks |
 
 ## Background work
 

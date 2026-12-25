@@ -35,6 +35,11 @@ func (p *Problem) with(format string, args ...any) *Problem {
 	return &c
 }
 
+// isForTheLog is true for an error whose reason the client does not get.
+func (p *Problem) isForTheLog() bool {
+	return p.Status == http.StatusInternalServerError || p.Code == errTimeout.Code
+}
+
 var (
 	errInvalidJSON = &Problem{Status: http.StatusBadRequest, Code: "invalid_json"}
 	errNoRoute     = &Problem{Status: http.StatusNotFound, Code: "route_not_found"}
@@ -88,7 +93,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		return // the client went away
 	}
 	p := ProblemOf(r.Context(), err)
-	if p.Status == http.StatusInternalServerError || p.Code == errTimeout.Code {
+	if p.isForTheLog() {
 		slog.ErrorContext(r.Context(), "request failed", "method", r.Method, routeAttr(r), "error", err)
 	}
 	if expected, ok := errors.AsType[*apperr.Error](err); ok && expected.RetryAfter > 0 {

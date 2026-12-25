@@ -15,6 +15,7 @@ import (
 	"github.com/bwees/gusset/internal/jobs"
 	"github.com/bwees/gusset/internal/metrics"
 	"github.com/bwees/gusset/internal/process"
+	"github.com/bwees/gusset/internal/rooms"
 
 	"github.com/prometheus/client_golang/prometheus"
 )
@@ -30,6 +31,8 @@ var ownModule = app.Module{Name: "gusset", Layers: map[string][]any{app.PartLaye
 	func(c *clock.Clock) *Clock { return &Clock{c} },
 	func(b *events.Bus) *Events { return &Events{b} },
 	func(q *jobs.Queue) *Jobs { return &Jobs{q} },
+	func() *rooms.Rooms { return &rooms.Rooms{} },
+	func(r *rooms.Rooms) *LiveRooms { return &LiveRooms{r} },
 }}}
 
 // core is the part for events, jobs, commands and metrics.

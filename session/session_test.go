@@ -251,15 +251,13 @@ func (s *signIn) RegisterInputs(in *web.Inputs) {
 
 func (s *signIn) RegisterRoutes(r *web.Router) {
 	r.Get("/name", s.name, web.Route{Access: web.SignedIn()})
+	l := r.Live("/live", web.LiveRoute{Access: web.SignedIn()})
+	l.Connect(func(d device) []web.Room { return []web.Room{web.Room(d.Name)} })
+	l.Disconnect(func(e session.Ended[device]) []web.Room { return []web.Room{web.Room(e.Session.Name)} })
 }
 
 func (s *signIn) name(_ context.Context, in struct{ User device }) (string, error) {
 	return in.User.Name, nil
-}
-
-func (s *signIn) RegisterLive(l *web.Live) {
-	l.Connect(func(d device) []web.Room { return []web.Room{web.Room(d.Name)} })
-	l.Disconnect(func(e session.Ended[device]) []web.Room { return []web.Room{web.Room(e.Session.Name)} })
 }
 
 func TestTwoProcessesShareASession(t *testing.T) {
@@ -292,7 +290,7 @@ func TestTwoProcessesShareASession(t *testing.T) {
 			t.Fatal(err)
 		}
 		phone := other.Visitor().With("Authorization", "bearer "+token.Reveal())
-		screen := phone.Live()
+		screen := phone.Live("/live")
 		if got := phone.Get[string]("/name", nil); got != "phone" {
 			t.Error(got)
 		}

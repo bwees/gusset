@@ -1,9 +1,10 @@
-// Package socketio sends events to Socket.IO 4 clients over WebSocket. It is an http.Handler, and it does not know the rest of gusset.
+// Package socketio is a server for Socket.IO 4 clients, with long-polling and WebSocket. It is an http.Handler, and it does not know the rest of gusset.
 package socketio
 
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -11,7 +12,6 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -31,6 +31,10 @@ const (
 	// Everyone is the room of each connection.
 	Everyone = "*"
 
+	// WebSocket and Polling are the transports.
+	WebSocket = "websocket"
+	Polling   = "polling"
+
 	engineVersion = "4"
 	problemJSON   = "application/problem+json"
 )
@@ -38,15 +42,26 @@ const (
 // reserved are the events that the official clients raise themselves.
 var reserved = []string{"connect", "connect_error", "disconnect", "disconnecting", "newListener", "removeListener"}
 
-// Options needs SignIn. The other fields have defaults.
+// Hook gets a connection that joins or leaves a room.
+type Hook func(ctx context.Context, c *Connection, room string) error
+
+// Options needs SignIn and Message. The other fields have defaults.
 type Options struct {
-	// SignIn returns the rooms of a new connection. It runs again at each CheckInterval.
+	// SignIn returns the user and the first rooms of a new connection. It runs again at each CheckInterval.
 	// A *Refusal ends the connection for good. With a different error, the client tries again.
-	SignIn func(r *http.Request) (rooms []string, err error)
+	SignIn func(r *http.Request) (user any, rooms []string, err error)
+	// Join runs when the connection counts for the room, and before it gets events. Leave runs after it is not in the room. They
+	// do not run for Everyone. After an error of Join, the connection is not in the room, and Leave does not run.
+	Join, Leave Hook
+	// Message gets an event from a client, and returns the arguments of its answer. All other events wait until it returns.
+	Message func(ctx context.Context, c *Connection, event string, data jsontext.Value) (answer []any)
+	// Transports are the permitted ones. Empty is all.
+	Transports []string
 	// Origins are other sites whose pages can connect, such as "https://app.example.com". The own host always can.
 	Origins []string
-	// Broadcaster carries events between processes. Nil means one process.
+	// Broadcaster carries the messages of Topic between processes. Nil means one process.
 	Broadcaster Broadcaster
+	Topic       string
 
 	PingInterval  time.Duration
 	PingTimeout   time.Duration
@@ -67,10 +82,10 @@ func (r *Refusal) Error() string { return r.Message }
 // Broadcaster carries messages to each process of an application, also to the one that sends.
 type Broadcaster interface {
 	// Broadcast joins the transaction in ctx, if there is one.
-	Broadcast(ctx context.Context, message []byte) error
-	// Listen calls message for each message, in order, until stop. ready says that each later message arrives.
+	Broadcast(ctx context.Context, topic string, message []byte) error
+	// Listen calls message for each message of the topic, in order, until stop. ready says that each later message arrives.
 	// lost says that messages can be missing until the next ready.
-	Listen(message func([]byte), ready, lost func()) (stop func(), err error)
+	Listen(topic string, message func([]byte), ready, lost func()) (stop func())
 }
 
 type message struct {
@@ -80,12 +95,15 @@ type message struct {
 }
 
 type Server struct {
-	opts Options
+	opts     Options
+	patience time.Duration // how long a client can be silent; it answers each ping
+	unlisten func()
+	wg       sync.WaitGroup
 
-	mu    sync.Mutex
-	open  bool
-	rooms map[string]map[*connection]struct{}
-	wg    sync.WaitGroup
+	mu          sync.Mutex
+	open        bool
+	connections map[string]*Connection          // by ID, also before "connect"
+	rooms       map[string]map[*Connection]bool // false while the hook Join runs: the connection counts, and gets no events
 }
 
 func New(opts Options) *Server {
@@ -94,15 +112,17 @@ func New(opts Options) *Server {
 	opts.WriteTimeout = cmp.Or(opts.WriteTimeout, defaultWriteTimeout)
 	opts.CheckInterval = cmp.Or(opts.CheckInterval, defaultCheckInterval)
 	opts.Queue = cmp.Or(opts.Queue, defaultQueue)
-	return &Server{opts: opts, open: opts.Broadcaster == nil, rooms: map[string]map[*connection]struct{}{}}
+	if len(opts.Transports) == 0 {
+		opts.Transports = []string{Polling, WebSocket}
+	}
+	return &Server{opts: opts, patience: opts.PingInterval + opts.PingTimeout, unlisten: func() {}, open: opts.Broadcaster == nil, connections: map[string]*Connection{}, rooms: map[string]map[*Connection]bool{}}
 }
 
-// Listen receives the messages of all processes until stop. It is necessary only with a Broadcaster.
-func (s *Server) Listen() (stop func(), err error) {
-	if s.opts.Broadcaster == nil {
-		return func() {}, nil
+// Listen receives the messages of all processes until Close.
+func (s *Server) Listen() {
+	if s.opts.Broadcaster != nil {
+		s.unlisten = s.opts.Broadcaster.Listen(s.opts.Topic, s.receive, func() { s.setOpen(true) }, func() { s.setOpen(false) })
 	}
-	return s.opts.Broadcaster.Listen(s.receive, func() { s.setOpen(true) }, func() { s.setOpen(false) })
 }
 
 // CheckName reports a name that a client cannot receive.
@@ -118,17 +138,25 @@ func (s *Server) Send(ctx context.Context, rooms []string, event string, data an
 	if len(rooms) == 0 {
 		return nil
 	}
-	if err := CheckName(event); err != nil {
+	frame, err := encode(event, data)
+	if err != nil {
 		return err
+	}
+	return s.broadcast(ctx, message{Rooms: rooms, Event: frame})
+}
+
+func encode(event string, data any) (jsontext.Value, error) {
+	if err := CheckName(event); err != nil {
+		return nil, err
 	}
 	frame, err := json.Marshal([]any{event, data})
 	if err != nil {
-		return fmt.Errorf("live event %s: %w", event, err)
+		return nil, fmt.Errorf("live event %s: %w", event, err)
 	}
 	if len(frame) > MaxEvent {
-		return fmt.Errorf("live event %s has %d bytes; the limit is %d. Send an ID and let the client load the data", event, len(frame), MaxEvent)
+		return nil, fmt.Errorf("live event %s has %d bytes; the limit is %d. Send an ID and let the client load the data", event, len(frame), MaxEvent)
 	}
-	return s.broadcast(ctx, message{Rooms: rooms, Event: frame})
+	return frame, nil
 }
 
 // Disconnect ends the connections in the rooms. The clients do not connect again by themselves.
@@ -145,7 +173,7 @@ func (s *Server) broadcast(ctx context.Context, m message) error {
 	if err != nil {
 		return err
 	}
-	return s.opts.Broadcaster.Broadcast(ctx, encoded)
+	return s.opts.Broadcaster.Broadcast(ctx, s.opts.Topic, encoded)
 }
 
 func (s *Server) receive(encoded []byte) {
@@ -160,18 +188,22 @@ func (s *Server) receive(encoded []byte) {
 func (s *Server) deliver(m message) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	reached := map[*connection]struct{}{}
+	reached := map[*Connection]struct{}{}
 	for _, room := range m.Rooms {
-		for c := range s.rooms[room] {
-			reached[c] = struct{}{}
+		for c, joined := range s.rooms[room] {
+			if (joined || len(m.Event) == 0) && c.work.Err() == nil {
+				reached[c] = struct{}{}
+			}
 		}
 	}
-	frame := []byte(packetDisconnect)
-	if len(m.Event) > 0 {
-		frame = append([]byte(packetEvent), m.Event...)
-	}
+	frame := append([]byte(packetEvent), m.Event...)
 	for c := range reached {
-		c.enqueue(frame)
+		if len(m.Event) == 0 {
+			c.deliver([]byte(packetDisconnect))
+			c.stop()
+		} else {
+			c.deliver(frame)
+		}
 	}
 }
 
@@ -180,16 +212,15 @@ func (s *Server) setOpen(open bool) {
 	defer s.mu.Unlock()
 	s.open = open
 	if !open {
-		for c := range s.rooms[Everyone] {
-			c.cancel(errRestart)
+		for _, c := range s.connections {
+			c.cancel()
 		}
 	}
 }
 
-var errRestart = errors.New("the client must load its data again")
-
 // Close ends all connections and waits for them. The clients connect again to the next process.
 func (s *Server) Close(ctx context.Context) error {
+	s.unlisten()
 	s.setOpen(false)
 	done := make(chan struct{})
 	go func() { s.wg.Wait(); close(done) }()
@@ -201,98 +232,143 @@ func (s *Server) Close(ctx context.Context) error {
 	}
 }
 
-// join puts c in exactly these rooms, unless the server closes.
-func (s *Server) join(c *connection, rooms []string) bool {
+func (s *Server) join(c *Connection, rooms []string, joined bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.remove(c)
-	if !s.open {
-		return false
-	}
-	c.rooms = rooms
 	for _, room := range rooms {
 		if s.rooms[room] == nil {
-			s.rooms[room] = map[*connection]struct{}{}
+			s.rooms[room] = map[*Connection]bool{}
 		}
-		s.rooms[room][c] = struct{}{}
+		s.rooms[room][c] = joined
 	}
-	return true
 }
 
-func (s *Server) leave(c *connection) {
+func (s *Server) leave(c *Connection, rooms []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.remove(c)
-}
-
-func (s *Server) end(c *connection) { s.answer(c, []byte(packetDisconnect)) }
-
-// answer sends a packet to one client after the events that wait for it.
-func (s *Server) answer(c *connection, packet []byte) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	c.enqueue(packet)
-}
-
-func (s *Server) remove(c *connection) {
-	for _, room := range c.rooms {
+	for _, room := range rooms {
 		delete(s.rooms[room], c)
 		if len(s.rooms[room]) == 0 {
 			delete(s.rooms, room)
 		}
 	}
-	c.rooms = nil
 }
 
-// Connections is the number of connected clients in this process.
-func (s *Server) Connections() int {
+// Connections is the number of clients in the room, in this process.
+func (s *Server) Connections(room string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return len(s.rooms[Everyone])
+	return len(s.rooms[room])
+}
+
+// Occupied has the number of clients in each room that is not empty, without Everyone.
+func (s *Server) Occupied() map[string]int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := map[string]int{}
+	for room, connections := range s.rooms {
+		if room != Everyone {
+			out[room] = len(connections)
+		}
+	}
+	return out
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if q := r.URL.Query(); q.Get("EIO") != engineVersion || q.Get("transport") != "websocket" {
-		problem(w, http.StatusBadRequest, `connect with Socket.IO 4 and transports: ["websocket"]`)
+	q := r.URL.Query()
+	transport := q.Get("transport")
+	if q.Get("EIO") != engineVersion || !slices.Contains(s.opts.Transports, transport) || r.Method != http.MethodGet && (r.Method != http.MethodPost || !q.Has("sid")) {
+		problem(w, http.StatusBadRequest, fmt.Sprintf("connect with Socket.IO 4 and transports: %q", s.opts.Transports))
 		return
 	}
-	if !s.started() {
-		problem(w, http.StatusServiceUnavailable, "live events are not ready")
+	if !q.Has("sid") {
+		s.connect(w, r, transport)
 		return
 	}
-	defer s.wg.Done()
-	rooms, err := s.opts.SignIn(r)
+	s.mu.Lock()
+	c := s.connections[q.Get("sid")]
+	s.mu.Unlock()
+	switch {
+	case c == nil:
+		problem(w, http.StatusBadRequest, "this process does not have the connection")
+	case transport == WebSocket:
+		if socket, err := s.accept(w, r); err == nil {
+			if c.upgrade(socket) {
+				c.serveWebSocket(socket)
+			}
+			_ = socket.CloseNow()
+		}
+	case r.Method == http.MethodPost:
+		c.accept(w, r)
+	default:
+		c.poll(w, r)
+	}
+}
+
+func (s *Server) accept(w http.ResponseWriter, r *http.Request) (*websocket.Conn, error) {
+	socket, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: s.opts.Origins})
+	if err == nil {
+		socket.SetReadLimit(maxClientPacket)
+	}
+	return socket, err
+}
+
+func (s *Server) connect(w http.ResponseWriter, r *http.Request, transport string) {
+	user, rooms, err := s.opts.SignIn(r)
 	refusal, refused := errors.AsType[*Refusal](err)
 	if err != nil && !refused {
 		slog.ErrorContext(r.Context(), "live sign-in failed", "error", err)
 		problem(w, http.StatusServiceUnavailable, "sign-in is not available")
 		return
 	}
-	socket, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: s.opts.Origins})
-	if err != nil {
-		return // Accept wrote the answer
+	r = r.WithContext(context.WithoutCancel(r.Context()))
+	c := &Connection{
+		Request: r, User: user, server: s, id: rand.Text(), refusal: refusal, start: rooms,
+		packets: make(chan string), queue: make(chan []byte, s.opts.Queue), noop: make(chan struct{}), done: make(chan struct{}),
 	}
-	c := &connection{server: s, socket: socket, request: r, queue: make(chan []byte, s.opts.Queue)}
-	c.serve(rooms, refusal)
+	c.ctx, c.cancel = context.WithCancel(r.Context())
+	c.work, c.stop = context.WithCancel(c.ctx)
+	if !s.remember(c) {
+		c.cancel()
+		problem(w, http.StatusServiceUnavailable, "live events are not ready")
+		return
+	}
+	c.alive = time.AfterFunc(s.patience, c.cancel)
+	go c.run()
+	switch transport {
+	case Polling:
+		_ = writePayload(w, c.open(slices.DeleteFunc(slices.Clone(s.opts.Transports), func(t string) bool { return t == Polling })...))
+	case WebSocket:
+		socket, err := s.accept(w, r)
+		if err != nil {
+			c.cancel()
+			return // accept wrote the answer
+		}
+		c.enqueue(c.open())
+		c.turn.Lock()
+		c.serveWebSocket(socket)
+	}
 }
 
-func (s *Server) started() bool {
+func (s *Server) remember(c *Connection) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.open {
 		s.wg.Add(1)
+		s.connections[c.id] = c
 	}
 	return s.open
+}
+
+func (s *Server) forget(c *Connection) {
+	defer s.wg.Done()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.connections, c.id)
 }
 
 func problem(w http.ResponseWriter, status int, detail string) {
 	w.Header().Set("Content-Type", problemJSON)
 	w.WriteHeader(status)
 	_ = json.MarshalWrite(w, map[string]any{"status": status, "title": http.StatusText(status), "detail": detail})
-}
-
-func withEveryone(rooms []string) []string {
-	rooms = append(slices.Clone(rooms), Everyone)
-	slices.Sort(rooms)
-	return slices.Compact(slices.DeleteFunc(rooms, func(room string) bool { return strings.TrimSpace(room) == "" }))
 }
