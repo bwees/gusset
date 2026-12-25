@@ -41,17 +41,17 @@ gusset does not change an error of the database. Your [repository](../guide/data
 
 ## From the web server
 
-| Code                     | Status | Reason                                                                                                                                                                                                          |
-| ------------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `invalid_json`           | 400    | The body is not valid JSON                                                                                                                                                                                      |
-| `permission_missing`     | 403    | The user does not have the permission. `detail` has its name.                                                                                                                                                   |
-| `cross_origin`           | 403    | A page of a different site sent a change or opened a WebSocket, and its origin is not in [`WEB_ORIGINS`](../guide/web-application.md#use-a-different-origin). With `*`, only a request with a cookie gets this. |
-| `route_not_found`        | 404    | No route has this path                                                                                                                                                                                          |
-| `method_not_allowed`     | 405    | The path exists with a different method. The header `Allow` has the list.                                                                                                                                       |
-| `body_too_large`         | 413    | The body is larger than the limit                                                                                                                                                                               |
-| `unsupported_media_type` | 415    | The `Content-Type` is wrong                                                                                                                                                                                     |
-| `internal`               | 500    | An error or a panic. The log has the reason, with the same `requestId`.                                                                                                                                         |
-| `timeout`                | 503    | The handler needed more time than its [limit](web.md#limits)                                                                                                                                                    |
+| Code                     | Status | Reason                                                                                                                                                                                        |
+| ------------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid_json`           | 400    | The body is not valid JSON                                                                                                                                                                    |
+| `permission_missing`     | 403    | The user does not have the permission. `detail` has its name.                                                                                                                                 |
+| `cross_origin`           | 403    | A page of a different site sent a change or opened a WebSocket, and its origin is not in [`WEB_ORIGINS`](../guide/web-application.md#use-a-different-origin). With `*`, no request gets this. |
+| `route_not_found`        | 404    | No route has this path                                                                                                                                                                        |
+| `method_not_allowed`     | 405    | The path exists with a different method. The header `Allow` has the list.                                                                                                                     |
+| `body_too_large`         | 413    | The body is larger than the limit                                                                                                                                                             |
+| `unsupported_media_type` | 415    | The `Content-Type` is wrong                                                                                                                                                                   |
+| `internal`               | 500    | An error or a panic. The log has the reason, with the same `requestId`.                                                                                                                       |
+| `timeout`                | 503    | The handler needed more time than its [limit](web.md#limits)                                                                                                                                  |
 
 ## Your own codes
 

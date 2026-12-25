@@ -54,13 +54,11 @@ WEB_ORIGINS=https://app.example.com,http://localhost:5173
 
 gusset then sends the CORS headers (cross-origin resource sharing). Pages of these origins can use all routes and [live events](live-events.md), with the cookies of the user. Add only sites that you control. A pattern such as `https://*.example.com` stops the startup.
 
-For a public API, permit all sites with `WEB_ORIGINS=*`. Their pages can use a token, but no cookie: gusset refuses a change that has one.
+For a public API, permit all sites with `WEB_ORIGINS=*`. gusset then refuses no request because of its origin. A browser does not permit `fetch` with a cookie here, so the pages use a token.
 
 :::warning
-If a proxy signs the users in and sends a header with the user, do not use `*`. gusset does not see the cookie of the proxy, so a page of each site can act as the user.
+Do not use `*` if a cookie signs the users in, also if it is the cookie of a proxy. The browser adds the cookie to a form and to a WebSocket. So a page of a different site can act as the user, if the cookie does not have `SameSite=Lax`. A page below the same domain, such as `blog.example.com`, always can.
 :::
-
-A browser sends the cookies with each WebSocket. If your application sets a cookie for the complete domain, such as `.example.com`, list the origins, because `*` then refuses the live events of `app.example.com`.
 
 With a list of origins, tell `fetch` in the browser to send the cookie. With `*`, do not set `credentials`:
 

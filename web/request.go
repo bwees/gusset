@@ -163,7 +163,7 @@ func last(values []string) string {
 var errCrossOrigin = apperr.New(apperr.KindForbidden, "cross_origin", "a page of a different site sent this request")
 
 // otherOrigins refuses each change and each WebSocket from a page of a different site, except the sites in Origins. Those also
-// get CORS. With everyOrigin, it refuses only a request that has a cookie, because the browser adds it without the page.
+// get CORS. With everyOrigin, it refuses nothing.
 func (s *server) otherOrigins(next http.Handler) (http.Handler, error) {
 	protection := http.NewCrossOriginProtection()
 	origins := slices.Clone(s.config.Origins)
@@ -182,7 +182,7 @@ func (s *server) otherOrigins(next http.Handler) (http.Handler, error) {
 		if r.Header.Get("Upgrade") != "" {
 			change.Method = http.MethodPost // the protection permits each GET, and a page can read the answers of a WebSocket
 		}
-		if protection.Check(&change) != nil && (!every || r.Header.Get("Cookie") != "") {
+		if !every && protection.Check(&change) != nil {
 			fail(w, r, errCrossOrigin)
 			return
 		}

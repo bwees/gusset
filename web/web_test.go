@@ -638,7 +638,7 @@ func TestAPageOfEachSite(t *testing.T) {
 		code                          string
 	}{
 		"a token":                        {"POST", page, "Authorization", "ann", ""},
-		"a cookie":                       {"POST", page, "Cookie", "session=1", "cross_origin"},
+		"a cookie":                       {"POST", page, "Cookie", "session=1", "unauthorized"},
 		"a cookie that only reads":       {"GET", page, "Cookie", "session=1", ""},
 		"a cookie of the own page":       {"POST", own, "Cookie", "session=1", "unauthorized"},
 		"a WebSocket without a sign-in":  {"GET", page, "Upgrade", "websocket", ""},
@@ -649,8 +649,8 @@ func TestAPageOfEachSite(t *testing.T) {
 			t.Errorf("%s: %d %v %s", name, got.Code, h, got.Body)
 		}
 	}
-	if got := call(s, "GET", "/api/", "", "Origin", page, "Upgrade", "websocket", "Cookie", "session=1"); got.Problem.Code != "cross_origin" {
-		t.Errorf("a WebSocket with a cookie: %d", got.Code)
+	if got := call(s, "GET", "/api/", "", "Origin", page, "Upgrade", "websocket", "Cookie", "session=1"); got.Problem.Code != "" {
+		t.Errorf("a WebSocket with a cookie: %d %s", got.Code, got.Body)
 	}
 	got := call(s, "OPTIONS", "/api/", "", "Origin", page, "Access-Control-Request-Method", "PATCH", "Access-Control-Request-Headers", "authorization,x-app")
 	if other := call(s, "OPTIONS", "/api/", "", "Access-Control-Request-Method", "PATCH"); other.Problem.Code != "method_not_allowed" {
