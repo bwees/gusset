@@ -23,8 +23,8 @@ import (
 
 const (
 	refPrefix = "#/components/schemas/"
-	// orNull at the end of a reference permits null. Huma cannot do this for a reference, and its messages for anyOf do not name
-	// the wrong field. Document.JSON writes the anyOf.
+	// orNull at the end of a reference permits null in Value.Check. Huma cannot do this for a reference, and its messages for
+	// anyOf do not name the wrong field. The anyOf for the document is in Extensions, and Document.JSON removes the reference.
 	orNull = "?null"
 )
 
@@ -131,8 +131,9 @@ func setNull(s *huma.Schema, null bool) {
 		s.Nullable = null
 		return
 	}
-	s.Ref = strings.TrimSuffix(s.Ref, orNull)
+	s.Ref, s.Extensions = strings.TrimSuffix(s.Ref, orNull), nil
 	if null {
+		s.Extensions = map[string]any{"anyOf": []*huma.Schema{{Ref: s.Ref}, {Type: huma.TypeNull}}}
 		s.Ref += orNull
 	}
 }
