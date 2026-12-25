@@ -22,10 +22,10 @@ Modules: []gusset.Module{todo, web.Module(c.Web), uploads.Module(c.Uploads)},
 Uploads uploads.Config `envPrefix:"UPLOAD_"`
 ```
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `UPLOAD_DIR` | `data/uploads` | The folder for the parts. Put it on the disk of the final files, so that `os.Rename` can move a file. |
-| `UPLOAD_KEEP` | `24h` | gusset removes an upload without a new byte for this time |
+| Variable      | Default        | Meaning                                                                                               |
+| ------------- | -------------- | ----------------------------------------------------------------------------------------------------- |
+| `UPLOAD_DIR`  | `data/uploads` | The folder for the parts. Put it on the disk of the final files, so that `os.Rename` can move a file. |
+| `UPLOAD_KEEP` | `24h`          | gusset removes an upload without a new byte for this time                                             |
 
 ## Write the route
 
@@ -88,11 +88,11 @@ func (s *UploadService) Save(ctx context.Context, file NewFile, path string) err
 
 `Save` runs before the client gets the last response. The client thus knows that the file is saved.
 
-| `Save` returns | What occurs |
-|---|---|
-| `nil` | gusset removes the parts |
+| `Save` returns                                           | What occurs                                                                          |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `nil`                                                    | gusset removes the parts                                                             |
 | An error of [`apperr`](errors.md), such as `apperr.Gone` | The client gets the error, and gusset removes the upload. A new attempt cannot help. |
-| A different error, or `apperr.Unavailable` | gusset keeps the file. The client asks again, and `Save` runs again. |
+| A different error, or `apperr.Unavailable`               | gusset keeps the file. The client asks again, and `Save` runs again.                 |
 
 - `Save` also runs again if the process stops before its end. So it must permit a second call, as [a job must](background-work.md#permit-a-second-run). Here, `Start` makes the ID, so a second call writes the same row and the same file.
 - The file has the mode of a normal new file, usually `0644`. The `umask` of the process changes it.
@@ -111,7 +111,7 @@ After a crash, `Cancel` can run for a file that `Save` already moved. So let it 
 Use [`tus-js-client`](https://github.com/tus/tus-js-client) or [Uppy](https://uppy.io). Put the values for `Start` into the address:
 
 ```ts
-import { Upload } from 'tus-js-client';
+import { Upload } from "tus-js-client";
 
 const upload = new Upload(file, {
   endpoint: `/api/tasks/${id}/files?name=${encodeURIComponent(file.name)}`,
@@ -121,7 +121,7 @@ const upload = new Upload(file, {
   onSuccess: () => reload(),
   onError: (error) => {
     if (navigator.onLine) return showError(error);
-    addEventListener('online', () => upload.start(), { once: true });
+    addEventListener("online", () => upload.start(), { once: true });
   },
 });
 upload.start();
@@ -135,13 +135,13 @@ If the page is on a [different origin](web-application.md#use-a-different-origin
 
 ## Know what occurs after a failure
 
-| Event | What occurs |
-|---|---|
-| The connection is lost | The client asks for the last byte, and continues there. It stops after the last value of `retryDelays`. |
-| The browser is offline | The client stops at once. Your `onError` starts it again. |
-| The connection hangs | The next request of the client stops the old one at once |
-| The server restarts | The client continues, also after a kill |
-| The client loses the last response | It asks again, and gets "complete". `Save` does not run again. |
+| Event                              | What occurs                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| The connection is lost             | The client asks for the last byte, and continues there. It stops after the last value of `retryDelays`. |
+| The browser is offline             | The client stops at once. Your `onError` starts it again.                                               |
+| The connection hangs               | The next request of the client stops the old one at once                                                |
+| The server restarts                | The client continues, also after a kill                                                                 |
+| The client loses the last response | It asks again, and gets "complete". `Save` does not run again.                                          |
 
 gusset checks the access rule for each part. The ID of an upload has 128 random bits, and gusset never writes it to the log.
 

@@ -86,12 +86,12 @@ Rules are optional. Without `Rules`, each component can use each other one. A la
 
 With the rules above, a service cannot use a service. But a user shares a project, and the other user must get a notification. There are four ways:
 
-| You need | Use | Example |
-|---|---|---|
-| Something else must happen now, in the same transaction | An [event](events.md) | `ProjectShared` makes the notification |
-| One piece of work, later | A [job](background-work.md) | `MailAssignee` |
-| The same calculation in two services | A function | `sortByDueDate(tasks)` |
-| The same logic with a repository in two services | A provider | `ProjectAccess` checks who can see a project |
+| You need                                                | Use                         | Example                                      |
+| ------------------------------------------------------- | --------------------------- | -------------------------------------------- |
+| Something else must happen now, in the same transaction | An [event](events.md)       | `ProjectShared` makes the notification       |
+| One piece of work, later                                | A [job](background-work.md) | `MailAssignee`                               |
+| The same calculation in two services                    | A function                  | `sortByDueDate(tasks)`                       |
+| The same logic with a repository in two services        | A provider                  | `ProjectAccess` checks who can see a project |
 
 ## Ask for an interface
 

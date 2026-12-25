@@ -90,13 +90,13 @@ An attacker can use this limit to stop the sign-in of Ann. If this is a problem,
 
 `AuthService` in `services/auth.go` has all rules:
 
-| Method | Input | Who calls it |
-|---|---|---|
-| `SignUpAdmin` | `Name`, `Email`, `Password` | The route `POST /auth/admin-sign-up`. It works only for the first user. |
-| `Login` | `Email`, `Password` | The route `POST /auth/login`. It returns the token. |
-| `ChangePassword` | `Current`, `New`, the user | The route `POST /auth/password` |
-| `Logout` | The user | The route `POST /auth/logout` |
-| `ResetPassword` | `Email`, `Keep` | The [command](commands.md) `reset-password` |
+| Method           | Input                       | Who calls it                                                            |
+| ---------------- | --------------------------- | ----------------------------------------------------------------------- |
+| `SignUpAdmin`    | `Name`, `Email`, `Password` | The route `POST /auth/admin-sign-up`. It works only for the first user. |
+| `Login`          | `Email`, `Password`         | The route `POST /auth/login`. It returns the token.                     |
+| `ChangePassword` | `Current`, `New`, the user  | The route `POST /auth/password`                                         |
+| `Logout`         | The user                    | The route `POST /auth/logout`                                           |
+| `ResetPassword`  | `Email`, `Keep`             | The [command](commands.md) `reset-password`                             |
 
 The queries are in `repositories/`:
 

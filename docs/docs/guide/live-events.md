@@ -37,18 +37,18 @@ A live event leaves only after the commit. A rollback removes it.
 Use the official Socket.IO client, with the path of your endpoint:
 
 ```ts title="web/src/lib/api/live.ts"
-import { io, type Socket } from 'socket.io-client';
-import type { components } from './schema';
+import { io, type Socket } from "socket.io-client";
+import type { components } from "./schema";
 
-type LiveEvents = components['schemas']['LiveEvents'];
+type LiveEvents = components["schemas"]["LiveEvents"];
 type ServerEvents = { [Name in keyof LiveEvents]: (data: LiveEvents[Name]) => void };
 
 export const socket: Socket<ServerEvents, Record<string, never>> = io({
-  path: '/api/live',
+  path: "/api/live",
 });
 
-socket.on('connect', () => loadAgain());
-socket.on('NotificationCreated', (e) => show(e.text));
+socket.on("connect", () => loadAgain());
+socket.on("NotificationCreated", (e) => show(e.text));
 ```
 
 `loadAgain` and `show` are functions of your application. If the client also [sends events](#receive-events-from-the-client), `Record<string, never>` becomes the type of these events.
@@ -115,7 +115,11 @@ Bind it with `l.On("openProject", c.openProject)`. The input has the same [tags]
 Other events for this connection wait until the function returns. So enter the room first, and then load the data: the client gets the first data before each newer event.
 
 ```ts
-socket.on('connect', () => socket.emit('openProject', { projectId }, (problem, result) => { /* ... */ }));
+socket.on("connect", () =>
+  socket.emit("openProject", { projectId }, (problem, result) => {
+    /* ... */
+  }),
+);
 ```
 
 `problem` is `null` after a success. Otherwise it is the same [JSON as from a route](errors.md). Send the event in `connect`, because a new connection has only the rooms from `Connect`.

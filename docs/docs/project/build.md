@@ -7,14 +7,14 @@ description: The milestones of the first versions, and the package design.
 
 This page is for a person who builds gusset. It has the state of the first version, and the design of the packages.
 
-| Milestone | Result | State |
-|---|---|---|
-| 1 | The [first application](../guide/getting-started.md) works | Done |
-| 2 | The todo application: sign-in, events, schedules, files, live events, CORS, rate limits, commands | Done |
-| 3 | Jobs in the database, and many processes | Done |
-| 4 | Logs, metrics and health | Done. The automatic load tests are not. |
-| 5 | Version `0.1.0` | The [template](template.md) and the [agent test](agent-test.md) for this version are not done |
-| 6 | Version `0.2.0`: downloads at a short address, cookies, [uploads in parts](../guide/uploads.md), passwords, [sessions](../guide/sessions.md), `h.Every`, and checks in the configuration | Done |
+| Milestone | Result                                                                                                                                                                                   | State                                                                                         |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| 1         | The [first application](../guide/getting-started.md) works                                                                                                                               | Done                                                                                          |
+| 2         | The todo application: sign-in, events, schedules, files, live events, CORS, rate limits, commands                                                                                        | Done                                                                                          |
+| 3         | Jobs in the database, and many processes                                                                                                                                                 | Done                                                                                          |
+| 4         | Logs, metrics and health                                                                                                                                                                 | Done. The automatic load tests are not.                                                       |
+| 5         | Version `0.1.0`                                                                                                                                                                          | The [template](template.md) and the [agent test](agent-test.md) for this version are not done |
+| 6         | Version `0.2.0`: downloads at a short address, cookies, [uploads in parts](../guide/uploads.md), passwords, [sessions](../guide/sessions.md), `h.Every`, and checks in the configuration | Done                                                                                          |
 
 A trial with an existing application also ran. It showed that real applications need [a normal `http.Handler` as a route](../guide/routes.md#use-a-normal-http-handler).
 
@@ -36,22 +36,22 @@ An arrow goes only down. No internal package imports a public one, except `apper
 
 ## The internal packages
 
-| Package | What it hides |
-|---|---|
-| `app` | Order of the constructors, interfaces, rules, startup errors, start and stop. It does not know the other packages. |
-| `config` | Variables, `_FILE`, defaults, `Validate`, and the configuration of a test |
-| `command` | The arguments and the help of a command |
-| `jobs` | Attempts, delays, order keys, workers, schedules, long tasks, and the storage in memory |
-| `events` | The handlers of an event, in this process and in all processes |
-| `tx` | The transaction in `ctx`, and the work after its commit |
-| `input` | The tags of an input struct, in both directions: a request to a struct, and a struct to a request |
-| `schema` | JSON schemas, the check of a value, and the OpenAPI document. Only this package imports Huma. |
-| `socketio` | The protocol of Socket.IO, the rooms and the slow clients |
-| `rooms` | The numbers of all endpoints, for `gusset.LiveRooms` |
-| `pgbroadcast` | `LISTEN` and `NOTIFY`, with large messages and a lost connection |
-| `metrics`, `logs` | Prometheus, and the form of a log line |
-| `uploads` | The connection between `r.Uploads` in `web` and the module `gusset/uploads`. An application without the module thus does not contain `tusd`. |
-| `limit` | How many actions each key has in a time, for `web.RateLimit` and `secret.Attempts` |
+| Package           | What it hides                                                                                                                                |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app`             | Order of the constructors, interfaces, rules, startup errors, start and stop. It does not know the other packages.                           |
+| `config`          | Variables, `_FILE`, defaults, `Validate`, and the configuration of a test                                                                    |
+| `command`         | The arguments and the help of a command                                                                                                      |
+| `jobs`            | Attempts, delays, order keys, workers, schedules, long tasks, and the storage in memory                                                      |
+| `events`          | The handlers of an event, in this process and in all processes                                                                               |
+| `tx`              | The transaction in `ctx`, and the work after its commit                                                                                      |
+| `input`           | The tags of an input struct, in both directions: a request to a struct, and a struct to a request                                            |
+| `schema`          | JSON schemas, the check of a value, and the OpenAPI document. Only this package imports Huma.                                                |
+| `socketio`        | The protocol of Socket.IO, the rooms and the slow clients                                                                                    |
+| `rooms`           | The numbers of all endpoints, for `gusset.LiveRooms`                                                                                         |
+| `pgbroadcast`     | `LISTEN` and `NOTIFY`, with large messages and a lost connection                                                                             |
+| `metrics`, `logs` | Prometheus, and the form of a log line                                                                                                       |
+| `uploads`         | The connection between `r.Uploads` in `web` and the module `gusset/uploads`. An application without the module thus does not contain `tusd`. |
+| `limit`           | How many actions each key has in a time, for `web.RateLimit` and `secret.Attempts`                                                           |
 
 The packages `clock`, `requestid`, `process`, `funcname`, `safe`, `tap`, `pgdirect` and `testlog` are very small.
 

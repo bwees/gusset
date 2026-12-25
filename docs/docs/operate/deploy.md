@@ -40,11 +40,11 @@ During a deployment, the old version still runs when the new one changes the tab
 
 Each process needs these connections to Postgres:
 
-| Connections of one process | Number |
-|---|---|
-| Your pool. One of its connections holds the locks of the process. | Your `SetMaxOpenConns`, at least 4 |
-| `LISTEN` for new jobs, with `river.Module` | 1 |
-| `LISTEN` for `EventEverywhere` and live events, with `broadcast.Postgres` | 1 |
+| Connections of one process                                                | Number                             |
+| ------------------------------------------------------------------------- | ---------------------------------- |
+| Your pool. One of its connections holds the locks of the process.         | Your `SetMaxOpenConns`, at least 4 |
+| `LISTEN` for new jobs, with `river.Module`                                | 1                                  |
+| `LISTEN` for `EventEverywhere` and live events, with `broadcast.Postgres` | 1                                  |
 
 [Set the limit of the pool](../guide/database.md#select-a-driver). Without it, Go opens connections without a limit. Postgres permits 100 connections by default. This is sufficient for 4 processes with 20 connections in each pool. gusset takes the address for `LISTEN` from your `*sql.DB`.
 

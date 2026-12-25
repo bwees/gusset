@@ -4,7 +4,12 @@
   "scripts": {
     "start": "docusaurus start --host 0.0.0.0 --port 3005 --no-open",
     "build": "docusaurus build",
-    "check": "tsc"
+    "check": "tsc",
+    "lint": "prettier --check .",
+    "format": "prettier --write ."
+  },
+  "prettier": {
+    "printWidth": 160
   },
   "dependencies": {
     "@docusaurus/core": "~3.10.0",
@@ -20,6 +25,7 @@
     "@docusaurus/module-type-aliases": "~3.10.0",
     "@docusaurus/tsconfig": "~3.10.0",
     "@docusaurus/types": "~3.10.0",
+    "prettier": "~3.10.3",
     "typescript": "^6.0.2"
   },
   "engines": {

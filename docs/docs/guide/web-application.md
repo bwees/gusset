@@ -25,12 +25,12 @@ gusset reads the files at the start of the server. If `index.html` is missing, t
 
 If a path is a file, the client gets the file. Each other path gets `index.html`, so that the router in the browser can show the page:
 
-| Request | Header `Accept` | Response |
-|---|---|---|
-| A browser opens `/projects/7` | `text/html,…` | `index.html` |
-| `curl`, a health check or a link preview asks for `/` | `*/*`, or no header | `index.html` |
-| A program asks for `/projects/7` | `application/json` | 404 |
-| An old page asks for `/app/old.js`, which does not exist | `*/*` | 404 |
+| Request                                                  | Header `Accept`     | Response     |
+| -------------------------------------------------------- | ------------------- | ------------ |
+| A browser opens `/projects/7`                            | `text/html,…`       | `index.html` |
+| `curl`, a health check or a link preview asks for `/`    | `*/*`, or no header | `index.html` |
+| A program asks for `/projects/7`                         | `application/json`  | 404          |
+| An old page asks for `/app/old.js`, which does not exist | `*/*`               | 404          |
 
 A path with an extension, such as `.js`, is the path of a file. If the file does not exist, only a client that names `text/html` gets `index.html`. An old page thus never gets HTML as a script.
 
@@ -65,7 +65,7 @@ A browser sends the cookies with each WebSocket. If your application sets a cook
 With a list of origins, tell `fetch` in the browser to send the cookie. With `*`, do not set `credentials`:
 
 ```ts
-await fetch('https://api.example.com/api/projects', { credentials: 'include' });
+await fetch("https://api.example.com/api/projects", { credentials: "include" });
 ```
 
 For [live events](live-events.md), set `withCredentials: true` in the Socket.IO client.

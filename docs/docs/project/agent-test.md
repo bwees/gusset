@@ -19,20 +19,20 @@ The hidden tests use the routes, the mails and the live events. They do not use 
 
 ## The tasks
 
-| Task | What it needs | State |
-|---|---|---|
-| Comments of a task | Table, migration, routes, access, checks | Ready |
-| Complete a task | A change that has an effect only one time, an event, a live event | Ready |
-| Weekly summary by mail | A schedule, and a failure that repeats no other mail | Ready |
-| New projects in a chat | An outside system, configuration, a job after the commit | Ready |
-| Search with a cursor | Query, long list | Planned |
-| Totals for each project | Query with groups | Planned |
-| A new name for a field | Migration that keeps the values | Planned |
-| Two users change one task | Transaction | Planned |
-| A file with a header | Route with a file | Planned |
-| A value that administrators change | Table, permission, a cache in memory | Planned |
-| Events of one task in order | Order key | Planned |
-| A command that repairs data | Command | Planned |
+| Task                               | What it needs                                                     | State   |
+| ---------------------------------- | ----------------------------------------------------------------- | ------- |
+| Comments of a task                 | Table, migration, routes, access, checks                          | Ready   |
+| Complete a task                    | A change that has an effect only one time, an event, a live event | Ready   |
+| Weekly summary by mail             | A schedule, and a failure that repeats no other mail              | Ready   |
+| New projects in a chat             | An outside system, configuration, a job after the commit          | Ready   |
+| Search with a cursor               | Query, long list                                                  | Planned |
+| Totals for each project            | Query with groups                                                 | Planned |
+| A new name for a field             | Migration that keeps the values                                   | Planned |
+| Two users change one task          | Transaction                                                       | Planned |
+| A file with a header               | Route with a file                                                 | Planned |
+| A value that administrators change | Table, permission, a cache in memory                              | Planned |
+| Events of one task in order        | Order key                                                         | Planned |
+| A command that repairs data        | Command                                                           | Planned |
 
 Each planned task needs hidden tests that fail on the empty application and pass with a reference solution.
 
@@ -42,12 +42,12 @@ Some tasks have a trap where the usual Go code is wrong. In "Weekly summary", a 
 
 2026-12-23, with an older prototype that had its own database package, and one run for each task. The agents were Claude Sonnet subagents. The hidden tests now use the new example. **No agent has done the tasks with the new example.**
 
-| Task | Hidden tests | Time | Tokens | Errors of the compiler or at startup | Read the source of gusset |
-|---|---|---|---|---|---|
-| Comments | Passed | 110 s | 77,000 | 0 | Two files, for names |
-| Complete a task | Passed | 85 s | 65,000 | 0 | No |
-| Weekly summary | Passed | 88 s | 68,000 | 0 | One search, for a signature |
-| Chat | Passed | 84 s | 74,000 | 0 | No |
+| Task            | Hidden tests | Time  | Tokens | Errors of the compiler or at startup | Read the source of gusset   |
+| --------------- | ------------ | ----- | ------ | ------------------------------------ | --------------------------- |
+| Comments        | Passed       | 110 s | 77,000 | 0                                    | Two files, for names        |
+| Complete a task | Passed       | 85 s  | 65,000 | 0                                    | No                          |
+| Weekly summary  | Passed       | 88 s  | 68,000 | 0                                    | One search, for a signature |
+| Chat            | Passed       | 84 s  | 74,000 | 0                                    | No                          |
 
 - All four agents used the layers correctly. No service used a service.
 - Two agents each had one failed test of their own. In both cases, their expectation was wrong, and not the code.
@@ -68,10 +68,10 @@ Some tasks have a trap where the usual Go code is wrong. In "Weekly summary", a 
 
 ## When it runs
 
-| When | Runs |
-|---|---|
-| After a change of the guide | 4 tasks, 1 run each |
+| When                                          | Runs                         |
+| --------------------------------------------- | ---------------------------- |
+| After a change of the guide                   | 4 tasks, 1 run each          |
 | Before a decision between two forms of an API | 12 tasks, 5 runs, both forms |
-| Before a release with a new second number | 12 tasks, 5 runs |
+| Before a release with a new second number     | 12 tasks, 5 runs             |
 
 One run costs about $0.70 at list price (estimate). The 60 runs for a release thus cost about $40.

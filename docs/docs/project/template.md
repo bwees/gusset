@@ -41,28 +41,28 @@ mise.toml  Dockerfile  .goreleaser.yaml  .github/  renovate.json
 
 ## Run the tasks
 
-| Task | What it does |
-|---|---|
-| `mise run dev` | Starts the server and the web application, with reload and with data |
-| `mise run schema <name>` | Writes a migration after a change of a table |
-| `mise run openapi` | Writes `openapi.json` and `schema.ts` |
-| `mise run test` | Go tests, and the tests of the web application |
-| `mise run check` | Formats, types, `go vet`, the linter, and a check that all generated files are current |
-| `mise run build` | One binary with the web application |
+| Task                     | What it does                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------- |
+| `mise run dev`           | Starts the server and the web application, with reload and with data                   |
+| `mise run schema <name>` | Writes a migration after a change of a table                                           |
+| `mise run openapi`       | Writes `openapi.json` and `schema.ts`                                                  |
+| `mise run test`          | Go tests, and the tests of the web application                                         |
+| `mise run check`         | Formats, types, `go vet`, the linter, and a check that all generated files are current |
+| `mise run build`         | One binary with the web application                                                    |
 
 ## Call the API from the browser
 
 The web application has a typed client. Its types come from the OpenAPI document of the server:
 
 ```ts title="web/src/lib/api/client.ts"
-import createClient from 'openapi-fetch';
-import type { paths } from './schema';
+import createClient from "openapi-fetch";
+import type { paths } from "./schema";
 
-export const api = createClient<paths>({ baseUrl: '/' });
+export const api = createClient<paths>({ baseUrl: "/" });
 ```
 
 ```ts
-const { data, error } = await api.GET('/api/projects/{id}', { params: { path: { id } } });
+const { data, error } = await api.GET("/api/projects/{id}", { params: { path: { id } } });
 ```
 
 `error` has the type of the problem JSON, with `code` and `requestId`. The second file, `live.ts`, connects to the server and loads all data again after each `connect`. See [Live events](../guide/live-events.md).

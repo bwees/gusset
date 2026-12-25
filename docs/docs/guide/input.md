@@ -162,7 +162,7 @@ r.Post("/tasks/{id}/attachment", c.tasks.Attach, web.Route{
 In the browser, send the file itself:
 
 ```ts
-fetch(url, { method: 'POST', body: file })
+fetch(url, { method: "POST", body: file });
 ```
 
 The request has no field for the file name. Send it as a query parameter or a header.

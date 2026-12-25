@@ -96,12 +96,12 @@ With [many processes](processes.md), an `Event` handler runs only in the process
 h.EventEverywhere(s.settingsChanged) // clears the cache of this process
 ```
 
-| | `Event` | `EventEverywhere` |
-|---|---|---|
-| Where | In the process that publishes | In each process, also in the one that publishes |
-| When | At once, before `Publish` returns | After the commit |
-| Error | Goes to the publisher | Writes a log line |
-| Time limit | The one of the publisher | 10 s |
+|            | `Event`                           | `EventEverywhere`                               |
+| ---------- | --------------------------------- | ----------------------------------------------- |
+| Where      | In the process that publishes     | In each process, also in the one that publishes |
+| When       | At once, before `Publish` returns | After the commit                                |
+| Error      | Goes to the publisher             | Writes a log line                               |
+| Time limit | The one of the publisher          | 10 s                                            |
 
 Many processes need the module [`broadcast.Postgres()`](processes.md#send-messages-between-processes). Without it, the handler runs only in the process that publishes. A process that has no connection at that moment misses the event, so a cache must also have a time limit.
 

@@ -79,12 +79,12 @@ The module uses the library [River](https://riverqueue.com), and the `*sql.DB` t
 
 gusset stores a job first, and deletes it after its handler is done. If the process stops between these two steps, the handler runs again. So **each handler can run two times**, and must permit this:
 
-| The handler | What to do |
-|---|---|
-| Sets a value, such as `done = true` | Nothing. The second run writes the same value. |
-| Only writes to the database | Use [`WritesOnce`](#write-to-the-database-exactly-one-time) |
-| Calls an outside system one time | Send an ID with the call, so that the system finds the repetition. If it cannot, a person can get two mails. |
-| Calls an outside system many times | Use one job for each call |
+| The handler                         | What to do                                                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Sets a value, such as `done = true` | Nothing. The second run writes the same value.                                                               |
+| Only writes to the database         | Use [`WritesOnce`](#write-to-the-database-exactly-one-time)                                                  |
+| Calls an outside system one time    | Send an ID with the call, so that the system finds the repetition. If it cannot, a person can get two mails. |
+| Calls an outside system many times  | Use one job for each call                                                                                    |
 
 ### Use one job for each call
 

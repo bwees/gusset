@@ -254,12 +254,12 @@ Tested: each Go block with a file name is in this file of the example applicatio
 
 Measured on one VM with 6 cores, before the module had its present form:
 
-| | SQLite | Postgres |
-|---|---|---|
-| Delay from the commit to the start of a job, median | 27 ms | 2 ms |
-| Empty jobs each second, 10 shared workers | 1,600 | 5,000 |
-| 10,000 jobs with `EnqueueAll` | 0.4 s | 0.2 s |
-| 10,000 jobs with `Enqueue` in one transaction | 3.2 s | 2.5 s |
+|                                                     | SQLite | Postgres |
+| --------------------------------------------------- | ------ | -------- |
+| Delay from the commit to the start of a job, median | 27 ms  | 2 ms     |
+| Empty jobs each second, 10 shared workers           | 1,600  | 5,000    |
+| 10,000 jobs with `EnqueueAll`                       | 0.4 s  | 0.2 s    |
+| 10,000 jobs with `Enqueue` in one transaction       | 3.2 s  | 2.5 s    |
 
 ## How it works inside
 

@@ -15,7 +15,7 @@ Most changes that break an application are compiler errors, so an upgrade is sho
 
 An entry has this form:
 
-> **`h.Remind` is now `h.Job`.** *Compiler error.*
+> **`h.Remind` is now `h.Job`.** _Compiler error._
 > Before: `h.Remind(s.mailDueTask)`
 > After: `h.Job(s.mailDueTask)`
 
@@ -25,45 +25,45 @@ Before version 1, a change that breaks applications increases the second number:
 
 Stop the old version before you start the new one, or accept this effect: while both run, a live event reaches only the clients of its own version.
 
-> **Live events are a route.** *Startup error.* The clients use the new path. With the path `/socket.io`, they do not change.
+> **Live events are a route.** _Startup error._ The clients use the new path. With the path `/socket.io`, they do not change.
 > Before: `func (c *LiveController) RegisterLive(l *web.Live) {`
 > After: `func (c *LiveController) RegisterRoutes(r *web.Router) {` and `l := r.Live("/socket.io", web.LiveRoute{Access: web.SignedIn()})`
 
-> **The test kit needs the path.** *Compiler error.*
+> **The test kit needs the path.** _Compiler error._
 > Before: `a.As(bob).Live()`
 > After: `a.As(bob).Live("/socket.io")`
 
-> **The server accepts long-polling.** *No message.* With many processes, set sticky sessions in the proxy, or `Transports: []web.Transport{web.WebSocket}`. Clients with `transports: ['websocket']` do not change.
+> **The server accepts long-polling.** _No message._ With many processes, set sticky sessions in the proxy, or `Transports: []web.Transport{web.WebSocket}`. Clients with `transports: ['websocket']` do not change.
 
 ## To 0.2.0
 
 The tables of gusset do not change. On Postgres, the old and the new version can run together.
 
-> **A log line has the pattern of the route, and not the path.** *No message.*
+> **A log line has the pattern of the route, and not the path.** _No message._
 > Before: `path=/api/projects/0192f0c1-…`
 > After: `route=/api/projects/{id}`
 
-> **The texts of wrong fields are new.** *No message.* A program must compare the `code`, and not a text.
+> **The texts of wrong fields are new.** _No message._ A program must compare the `code`, and not a text.
 > Before: `expected length >= 8`
 > After: `must have at least 8 characters`
 
-> **gusset reads the files of `r.WebApp` at the start of the server.** *Startup error, as before.* A command no longer needs them.
+> **gusset reads the files of `r.WebApp` at the start of the server.** _Startup error, as before._ A command no longer needs them.
 
-> **`index.html` is also the response to a request without `Accept: text/html`,** such as a health check of `/`. *No message.*
+> **`index.html` is also the response to a request without `Accept: text/html`,** such as a health check of `/`. _No message._
 
-> **`PORT` belongs to gusset.** *Startup error.* The web server uses `WEB_ADDRESS`, then `PORT`, and then `:8080`. To keep a different default, set `c.Web.Port`.
+> **`PORT` belongs to gusset.** _Startup error._ The web server uses `WEB_ADDRESS`, then `PORT`, and then `:8080`. To keep a different default, set `c.Web.Port`.
 > Before: a field with `env:"PORT"`, and code that makes the address from it
 > After: nothing
 
-> **The check tags and `Values` have an effect in the configuration.** *Startup error, only for a wrong value.*
+> **The check tags and `Values` have an effect in the configuration.** _Startup error, only for a wrong value._
 
-> **`web.File` and `web.Stream` have more fields.** *Compiler error, only for a literal without field names.*
+> **`web.File` and `web.Stream` have more fields.** _Compiler error, only for a literal without field names._
 > Before: `web.Stream{"tasks.csv", write}`
 > After: `web.Stream{Name: "tasks.csv", Write: write}`
 
-> **gusset adds `Secure` to each cookie of a `web.Response` over HTTPS.** *No message.* A site with HTTP and HTTPS on one host name needs two cookies.
+> **gusset adds `Secure` to each cookie of a `web.Response` over HTTPS.** _No message._ A site with HTTP and HTTPS on one host name needs two cookies.
 
-> **A `web.File` with `Modified` has an `ETag`.** *No message.* A header `ETag` in a `web.Response` replaces it.
+> **A `web.File` with `Modified` has an `ETag`.** _No message._ A header `ETag` in a `web.Response` replaces it.
 
 ## Know the tables of gusset
 
