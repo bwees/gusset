@@ -467,6 +467,7 @@ func TestASlowClientDoesNotStopTheOthers(t *testing.T) {
 	onEach(t, func(t *testing.T, transport string) {
 		opts, lines := hooks(socketio.Options{Queue: 4, WriteTimeout: time.Minute})
 		s, server := start(t, opts)
+		server.Start() // a real network, because the one in memory has no limit for its buffers
 		connect(t, server, transport, "slow")
 		wantLines(t, lines, "join slow session-of-slow", "join slow slow")
 		fast := connect(t, server, transport, "fast")
