@@ -57,6 +57,7 @@ jobs:
           working_directory: docs
       - run: npm install --global pnpm@11
       - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
       - run: pnpm build
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'

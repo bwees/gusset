@@ -9,23 +9,23 @@ You can move a Go web server to gusset without a change of its services and repo
 
 ## What each part becomes
 
-| You have | With gusset |
-|---|---|
-| A list of constructors for dependency injection | The same constructors, in [layers](application.md) |
-| `main`, flags, signals, a shutdown | [`gusset.Main`](configuration.md#use-the-values) |
-| Functions that read environment variables | One [struct](configuration.md). You can do this last. |
-| Middleware that finds the user | [`in.SignIn`](sign-in.md) |
-| `requireUser` and `requireAdmin` in handlers | [`Access`](sign-in.md#decide-what-a-user-can-do) in the route |
-| A handler that reads the body, checks it and writes JSON | A method with an [input struct](input.md) and an output |
-| Tags of a validation library | The [tags](../reference/web.md#input-tags) of gusset, such as `minLength` |
-| An error type with a status | [`apperr`](errors.md) |
-| A handler for files, `Range` or a stream | [`web.File` or `web.Stream`](output.md), or the old handler with [`r.Handle`](routes.md#use-a-normal-http-handler) |
-| An upload in parts | [`r.Uploads`](uploads.md) |
-| A library with its own `http.Handler`, a WebSocket | [`r.Handle`](routes.md#use-a-normal-http-handler) |
-| A goroutine with a ticker | A [schedule](schedules.md) |
-| `go func()` after a request | A [job](background-work.md) |
-| The frontend in a folder or in the binary | [`r.WebApp`](web-application.md) |
-| Code for `os.Args`, such as a new password | A [command](commands.md) |
+| You have                                                 | With gusset                                                                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| A list of constructors for dependency injection          | The same constructors, in [layers](application.md)                                                                 |
+| `main`, flags, signals, a shutdown                       | [`gusset.Main`](configuration.md#use-the-values)                                                                   |
+| Functions that read environment variables                | One [struct](configuration.md). You can do this last.                                                              |
+| Middleware that finds the user                           | [`in.SignIn`](sign-in.md)                                                                                          |
+| `requireUser` and `requireAdmin` in handlers             | [`Access`](sign-in.md#decide-what-a-user-can-do) in the route                                                      |
+| A handler that reads the body, checks it and writes JSON | A method with an [input struct](input.md) and an output                                                            |
+| Tags of a validation library                             | The [tags](../reference/web.md#input-tags) of gusset, such as `minLength`                                          |
+| An error type with a status                              | [`apperr`](errors.md)                                                                                              |
+| A handler for files, `Range` or a stream                 | [`web.File` or `web.Stream`](output.md), or the old handler with [`r.Handle`](routes.md#use-a-normal-http-handler) |
+| An upload in parts                                       | [`r.Uploads`](uploads.md)                                                                                          |
+| A library with its own `http.Handler`, a WebSocket       | [`r.Handle`](routes.md#use-a-normal-http-handler)                                                                  |
+| A goroutine with a ticker                                | A [schedule](schedules.md)                                                                                         |
+| `go func()` after a request                              | A [job](background-work.md)                                                                                        |
+| The frontend in a folder or in the binary                | [`r.WebApp`](web-application.md)                                                                                   |
+| Code for `os.Args`, such as a new password               | A [command](commands.md)                                                                                           |
 
 ## Do it in this order
 

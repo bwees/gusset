@@ -34,7 +34,16 @@ const sidebars: SidebarsConfig = {
     ]),
     group(
       "About gusset",
-      ["project/decisions", "project/build", "project/test-list", "project/quality", "project/agent-guide", "project/agent-test", "project/releases", "project/sync"],
+      [
+        "project/decisions",
+        "project/build",
+        "project/test-list",
+        "project/quality",
+        "project/agent-guide",
+        "project/agent-test",
+        "project/releases",
+        "project/sync",
+      ],
       true,
     ),
   ],

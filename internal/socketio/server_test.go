@@ -533,6 +533,7 @@ func (b *between) Broadcast(_ context.Context, _ string, message []byte) error {
 	b.message(message)
 	return nil
 }
+
 func (b *between) Listen(_ string, message func([]byte), ready, lost func()) func() {
 	b.message, b.ready, b.lost = message, ready, lost
 	return func() {}

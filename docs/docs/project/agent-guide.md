@@ -9,11 +9,11 @@ An AI agent reads the same pages as a person. `AGENTS.md` in the project tells i
 
 ## Three readers
 
-| Reader | Reads | Where |
-|---|---|---|
-| A person who learns gusset | The guide | This site |
-| A person who writes code | Names and types | `go doc`, pkg.go.dev, the editor |
-| An AI agent | `AGENTS.md`, then one page for the task | The project, and the module cache |
+| Reader                     | Reads                                   | Where                             |
+| -------------------------- | --------------------------------------- | --------------------------------- |
+| A person who learns gusset | The guide                               | This site                         |
+| A person who writes code   | Names and types                         | `go doc`, pkg.go.dev, the editor  |
+| An AI agent                | `AGENTS.md`, then one page for the task | The project, and the module cache |
 
 ## AGENTS.md
 
@@ -63,14 +63,14 @@ Why this form:
 
 ## What keeps the pages correct
 
-| Part | Check in CI |
-|---|---|
-| Code examples | A test compares each block that has a file name with this file, line by line. All other blocks must be correct Go. |
-| Startup errors | A test finds each message of the pages in the source |
-| Error codes | A test compares the page with all codes that gusset writes |
-| The tutorial | A test builds and calls it, from an empty folder |
-| Links and anchors | The build of the site stops at a wrong link |
-| Promises | The [test list](test-list.md) says what is tested, and what is not |
+| Part              | Check in CI                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Code examples     | A test compares each block that has a file name with this file, line by line. All other blocks must be correct Go. |
+| Startup errors    | A test finds each message of the pages in the source                                                               |
+| Error codes       | A test compares the page with all codes that gusset writes                                                         |
+| The tutorial      | A test builds and calls it, from an empty folder                                                                   |
+| Links and anchors | The build of the site stops at a wrong link                                                                        |
+| Promises          | The [test list](test-list.md) says what is tested, and what is not                                                 |
 
 The tables of fields are still written by hand.
 

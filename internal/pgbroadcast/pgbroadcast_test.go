@@ -55,16 +55,18 @@ func processes(t *testing.T) (db *sql.DB, channel string, a, b process) {
 	t.Cleanup(func() { _ = db.Close() })
 	channel = "gusset_test_" + strings.ReplaceAll(uuid.New().String(), "-", "")
 	begin := func() process {
-		p := process{got: make(chan string, 100), ready: make(chan bool, 10)}
-		p.Broadcaster = pgbroadcast.New(pgbroadcast.Options{Connect: func(ctx context.Context) (*pgx.Conn, error) { return pgx.Connect(ctx, dsn) }, Channel: channel, Exec: func(ctx context.Context, query string, args ...any) error {
-			var err error
-			if tx, ok := ctx.Value(txKey{}).(*sql.Tx); ok {
-				_, err = tx.ExecContext(ctx, query, args...)
-			} else {
-				_, err = db.ExecContext(ctx, query, args...)
-			}
-			return err
-		}})
+		p := process{
+			got: make(chan string, 100), ready: make(chan bool, 10),
+			Broadcaster: pgbroadcast.New(pgbroadcast.Options{Connect: func(ctx context.Context) (*pgx.Conn, error) { return pgx.Connect(ctx, dsn) }, Channel: channel, Exec: func(ctx context.Context, query string, args ...any) error {
+				var err error
+				if tx, ok := ctx.Value(txKey{}).(*sql.Tx); ok {
+					_, err = tx.ExecContext(ctx, query, args...)
+				} else {
+					_, err = db.ExecContext(ctx, query, args...)
+				}
+				return err
+			}}),
+		}
 		stop, err := p.Listen(func(m []byte) { p.got <- string(m) }, func() { p.ready <- true }, func() { p.ready <- false })
 		if err != nil {
 			t.Fatal(err)

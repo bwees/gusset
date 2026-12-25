@@ -63,6 +63,7 @@ func (m *member) count(ctx context.Context, j count) error {
 	time.Sleep(100 * time.Millisecond)
 	return err
 }
+
 func (m *member) changed(ctx context.Context, _ changed) error {
 	return m.write(ctx, "heard %s", m.name)
 }

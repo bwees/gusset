@@ -89,7 +89,7 @@ func Describe(target any) []Variable {
 
 func withoutPassword(v reflect.Value) string {
 	text := fmt.Sprint(v.Interface())
-	if u, ok := v.Interface().(url.URL); ok {
+	if u, ok := reflect.TypeAssert[url.URL](v); ok {
 		return u.Redacted()
 	}
 	if u, err := url.Parse(text); err == nil && u.User != nil {
@@ -250,7 +250,7 @@ func expected(t reflect.Type, err error) string {
 // validate calls Validate on the struct and on each struct in it.
 func validate(v reflect.Value) error {
 	var errs []error
-	if checked, ok := v.Addr().Interface().(interface{ Validate() error }); ok {
+	if checked, ok := reflect.TypeAssert[interface{ Validate() error }](v.Addr()); ok {
 		errs = append(errs, checked.Validate())
 	}
 	for i := range v.NumField() {

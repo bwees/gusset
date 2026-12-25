@@ -49,8 +49,10 @@ func collect(s Spec) ([]*constructor, error) {
 	}
 	for _, v := range s.Values {
 		value := reflect.ValueOf(v)
-		add(&constructor{module: valuesModule, layer: PartLayer, out: value.Type(),
-			call: func([]reflect.Value) []reflect.Value { return []reflect.Value{value} }})
+		add(&constructor{
+			module: valuesModule, layer: PartLayer, out: value.Type(),
+			call: func([]reflect.Value) []reflect.Value { return []reflect.Value{value} },
+		})
 	}
 	for _, m := range s.Modules {
 		for _, layer := range slices.Sorted(maps.Keys(m.Layers)) {

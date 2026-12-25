@@ -282,7 +282,7 @@ func TestUpload(t *testing.T) {
 	<-started
 
 	content, writer := io.Pipe()
-	r := httptest.NewRequest("POST", "/api/assets?name=a", content)
+	r := httptest.NewRequest(http.MethodPost, "/api/assets?name=a", content)
 	r.Header.Set("Authorization", "ann")
 	r.Header.Set("Content-Type", "image/jpeg")
 	w := httptest.NewRecorder()
@@ -425,7 +425,7 @@ func TestCookies(t *testing.T) {
 		}, web.Route{Access: web.Public(), ID: "login"})
 	})
 	for proto, secure := range map[string]string{"http": "", "https": "; Secure"} {
-		r := httptest.NewRequest("POST", "/api/login", nil)
+		r := httptest.NewRequest(http.MethodPost, "/api/login", nil)
 		r.RemoteAddr = "127.0.0.1:1"
 		r.Header.Set("X-Forwarded-Proto", proto)
 		w := httptest.NewRecorder()
@@ -444,7 +444,7 @@ func TestToken(t *testing.T) {
 		{"", "Bearer key", "key"},
 		{"other=x", "Basic key", ""},
 	} {
-		r := httptest.NewRequest("GET", "/", nil)
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
 		r.Header.Set("Cookie", test.cookie)
 		r.Header.Set("Authorization", test.header)
 		if got := web.Token(r, "session"); got != test.want {
@@ -509,7 +509,7 @@ func TestTrustedProxy(t *testing.T) {
 		{"10.0.0.2:1", "6.6.6.6, 198.51.100.7, 10.0.0.3", `"198.51.100.7 true"`, false, true},
 		{"127.0.0.1:1", "198.51.100.7", `"198.51.100.7 true"`, false, true},
 	} {
-		r := httptest.NewRequest("GET", "/api/", nil)
+		r := httptest.NewRequest(http.MethodGet, "/api/", nil)
 		r.RemoteAddr = test.peer
 		r.Header.Set("X-Forwarded-For", test.forwarded)
 		r.Header.Set("X-Forwarded-Proto", "https")
@@ -529,7 +529,7 @@ func TestTheHostOfATrustedProxy(t *testing.T) {
 	logs := captureLogs(t, slog.LevelInfo)
 	s := serve(t, web.Config{}, func(r *web.Router) { r.Post("/", ok, web.Route{Access: web.Public(), ID: "x"}) })
 	send := func(peer string) int {
-		r := httptest.NewRequest("POST", "http://internal:8080/api/", nil)
+		r := httptest.NewRequest(http.MethodPost, "http://internal:8080/api/", nil)
 		r.RemoteAddr = peer
 		r.Header.Set("Origin", "https://todo.example.com")
 		r.Header.Set("X-Forwarded-Host", "evil.example, todo.example.com")
@@ -671,7 +671,7 @@ func TestRateLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	send := func(address, path string) (string, string) {
-		r := httptest.NewRequest("POST", "/api"+path, http.NoBody)
+		r := httptest.NewRequest(http.MethodPost, "/api"+path, http.NoBody)
 		r.RemoteAddr = address
 		out := result{ResponseRecorder: httptest.NewRecorder()}
 		s.ServeHTTP(out, r)
@@ -759,7 +759,8 @@ func TestAnInputWithoutATypeName(t *testing.T) {
 			Tags []struct {
 				Text string `json:"text"`
 			} `json:"tags"`
-		}) (string, error) {
+		},
+		) (string, error) {
 			return in.Name + in.Tags[0].Text, nil
 		}, web.Route{Access: web.Public(), ID: "one"})
 		r.Post("/two", func(_ context.Context, in struct {
@@ -767,7 +768,8 @@ func TestAnInputWithoutATypeName(t *testing.T) {
 			Tags []struct {
 				ID int `json:"id"`
 			} `json:"tags"`
-		}) (int, error) {
+		},
+		) (int, error) {
 			return in.Tags[0].ID, nil
 		}, web.Route{Access: web.Public(), ID: "two"})
 	})

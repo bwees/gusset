@@ -84,8 +84,10 @@ func squeeze(line string) string { return strings.Join(strings.Fields(line), " "
 
 // parses accepts a file, declarations, statements, or the fields of a struct or of a literal.
 func parses(code string) bool {
-	for _, wrapped := range []string{code, "package p\n" + code, "package p\nfunc _() {\n" + code + "}",
-		"package p\ntype _ struct {\n" + code + "}", "package p\nvar _ = T{\n" + code + "}"} {
+	for _, wrapped := range []string{
+		code, "package p\n" + code, "package p\nfunc _() {\n" + code + "}",
+		"package p\ntype _ struct {\n" + code + "}", "package p\nvar _ = T{\n" + code + "}",
+	} {
 		if _, err := parser.ParseFile(token.NewFileSet(), "", wrapped, 0); err == nil {
 			return true
 		}

@@ -95,6 +95,7 @@ func (c *KeyController) RegisterRoutes(r *web.Router) {
 func (c *KeyController) ok(context.Context, gusset.None) (gusset.None, error) {
 	return gusset.None{}, nil
 }
+
 func (c *KeyController) create(context.Context, gusset.None) (gusset.None, error) {
 	return gusset.None{}, nil
 }

@@ -10,7 +10,7 @@ import (
 	"github.com/bwees/gusset/apperr"
 )
 
-var codeOfARow = regexp.MustCompile("(?m)^\\| `([a-z_]+)` \\| (\\d+) \\|")
+var codeOfARow = regexp.MustCompile("(?m)^\\| `([a-z_]+)` +\\| (\\d+) +\\|")
 
 // TestTheErrorCodesOfThePage compares reference/errors.md with all codes that this package can write.
 func TestTheErrorCodesOfThePage(t *testing.T) {

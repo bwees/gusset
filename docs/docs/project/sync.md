@@ -18,11 +18,11 @@ The answer has new and changed rows, and the IDs of the rows that Ann must not h
 
 ## Three problems that the design must solve
 
-| Problem | Example |
-|---|---|
-| **Removed rows** | A task is gone from its table. How does the server know that the phone must remove it? |
+| Problem            | Example                                                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Removed rows**   | A task is gone from its table. How does the server know that the phone must remove it?                                               |
 | **Changed access** | Bob shares an old project with Ann. No row of its tasks changed, but Ann needs all of them. When Bob removes her, they must go away. |
-| **Late commits** | Change 7 commits before change 6. A client that has seen 7 never asks for 6. |
+| **Late commits**   | Change 7 commits before change 6. A client that has seen 7 never asks for 6.                                                         |
 
 ## The proposal
 

@@ -109,7 +109,8 @@ func (s *service) RegisterRoutes(r *web.Router) {
 	r.Get("/tasks/{id}/files/{name}", func(_ context.Context, in struct {
 		ID   string `path:"id"`
 		Name string `path:"name"`
-	}) (web.File, error) {
+	},
+	) (web.File, error) {
 		return web.File{Name: in.Name, Content: web.Bytes(in.ID)}, nil
 	}, web.Route{Access: web.Public(), ID: "download"})
 	r.Uploads("/tasks/{id}/files", s.Start, s.Save, s.Cancel, web.Route{Access: web.Public(), MaxBody: maxFile})
@@ -294,7 +295,7 @@ func TestNoLogLineHasTheID(t *testing.T) {
 	defer slog.SetDefault(old)
 	a := start(t, filepath.Join(t.TempDir(), "missing"), t.TempDir())
 	address := a.create("a", 1)
-	w := httptest.NewRequest("PATCH", a.URL()+address, strings.NewReader("x"))
+	w := httptest.NewRequest(http.MethodPatch, a.URL()+address, strings.NewReader("x"))
 	w.RequestURI = ""
 	w.Header.Set("Tus-Resumable", "1.0.0")
 	w.Header.Set("Upload-Offset", "0")

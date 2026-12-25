@@ -29,16 +29,16 @@ A service and a repository can both return such an error. The package `apperr` i
 
 ## Select a function
 
-| Function | Status | Use it when |
-|---|---|---|
-| `Invalid`, `InvalidField` | 422 | The input is wrong, and only the service can know it |
-| `Unauthorized` | 401 | Nobody is signed in |
-| `Forbidden` | 403 | The user can see the thing, but must not do this |
-| `NotFound` | 404 | It does not exist, or the user must not know that it exists |
-| `Conflict` | 409 | The current state does not permit it |
-| `Gone` | 410 | It existed, and nobody can use it now, such as an expired link |
-| `TooLarge` | 413 | A quota or a size of your application does not permit it |
-| `Unavailable` | 503 | An outside system does not answer |
+| Function                  | Status | Use it when                                                    |
+| ------------------------- | ------ | -------------------------------------------------------------- |
+| `Invalid`, `InvalidField` | 422    | The input is wrong, and only the service can know it           |
+| `Unauthorized`            | 401    | Nobody is signed in                                            |
+| `Forbidden`               | 403    | The user can see the thing, but must not do this               |
+| `NotFound`                | 404    | It does not exist, or the user must not know that it exists    |
+| `Conflict`                | 409    | The current state does not permit it                           |
+| `Gone`                    | 410    | It existed, and nobody can use it now, such as an expired link |
+| `TooLarge`                | 413    | A quota or a size of your application does not permit it       |
+| `Unavailable`             | 503    | An outside system does not answer                              |
 
 gusset itself also returns such errors, for example `invalid` when a check of the [input](input.md) fails. [Error codes](../reference/errors.md) has the complete list.
 

@@ -22,11 +22,11 @@ type Session struct {
 
 gusset fills these three fields:
 
-| Field | Meaning |
-|---|---|
-| `TokenHash string` | The hash of the token. A backup of the database thus has no usable token. |
-| `StartedAt time.Time` | The time of the sign-in |
-| `UsedAt time.Time` | The time of the last request, with a precision of 1 hour |
+| Field                 | Meaning                                                                   |
+| --------------------- | ------------------------------------------------------------------------- |
+| `TokenHash string`    | The hash of the token. A backup of the database thus has no usable token. |
+| `StartedAt time.Time` | The time of the sign-in                                                   |
+| `UsedAt time.Time`    | The time of the last request, with a precision of 1 hour                  |
 
 Each request looks for `TokenHash`, so make a unique index for it. `session.Fields` has no tags for an ORM. If your ORM makes the tables from your structs, run this statement after it:
 
@@ -63,13 +63,13 @@ func (r *SessionRepository) ByTokenHash(ctx context.Context, hash string) (*sche
 }
 ```
 
-| Method | What it must do |
-|---|---|
-| `Create(ctx, session)` | Insert the row |
-| `ByTokenHash(ctx, hash)` | Return the row, or `apperr.NotFound`. Read the user in the same query, so that a request needs only one. |
-| `Touch(ctx, hash, usedAt)` | Change `UsedAt`. It must not insert a row that is not there. |
-| `Delete(ctx, sessions...)` | Delete these rows |
-| `DeleteOld(ctx, usedAt, startedAt)` | Delete each row with an older `UsedAt`, and each row with an older `StartedAt` |
+| Method                              | What it must do                                                                                          |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `Create(ctx, session)`              | Insert the row                                                                                           |
+| `ByTokenHash(ctx, hash)`            | Return the row, or `apperr.NotFound`. Read the user in the same query, so that a request needs only one. |
+| `Touch(ctx, hash, usedAt)`          | Change `UsedAt`. It must not insert a row that is not there.                                             |
+| `Delete(ctx, sessions...)`          | Delete these rows                                                                                        |
+| `DeleteOld(ctx, usedAt, startedAt)` | Delete each row with an older `UsedAt`, and each row with an older `StartedAt`                           |
 
 ## Start a session
 
@@ -98,9 +98,9 @@ Without a token, or with one that is unknown or too old, `Find` returns a 401. A
 
 ## Know the time limits
 
-| Rule | Default | Variable |
-|---|---|---|
-| A session ends if nobody uses it for this time | 90 days | `SESSION_IDLE` |
+| Rule                                                 | Default                                                | Variable          |
+| ---------------------------------------------------- | ------------------------------------------------------ | ----------------- |
+| A session ends if nobody uses it for this time       | 90 days                                                | `SESSION_IDLE`    |
 | A session ends after this time, also if it is in use | 400 days. A browser keeps no cookie for a longer time. | `SESSION_LONGEST` |
 
 The value is a duration in hours, such as `720h` for 30 days.

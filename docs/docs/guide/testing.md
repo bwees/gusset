@@ -35,15 +35,15 @@ The test runs the routes, the middleware, the services, the queries, the backgro
 
 Test a service through its route. The test has the same length, and it also checks the access rule and the input.
 
-| You test | Call |
-|---|---|
-| A route, a service, middleware, a provider | The route, as a user: `a.As(ann).Post` |
-| A handler of an event or a job | The route that sends it, then `a.Settle()`. Or `a.Publish`, `a.Enqueue`. |
-| A schedule or a delay | [`a.Advance`](testing-background-work.md#move-the-time) |
-| A query of a repository | `a.Get[*repositories.TaskRepository]()`, then the method |
-| A command | `a.Command` |
-| A service with many rules, and no database | [A small application](#test-one-service-alone) with this service |
-| A function that only calculates, such as `sortByDueDate` | The function. You need nothing from gusset. |
+| You test                                                 | Call                                                                     |
+| -------------------------------------------------------- | ------------------------------------------------------------------------ |
+| A route, a service, middleware, a provider               | The route, as a user: `a.As(ann).Post`                                   |
+| A handler of an event or a job                           | The route that sends it, then `a.Settle()`. Or `a.Publish`, `a.Enqueue`. |
+| A schedule or a delay                                    | [`a.Advance`](testing-background-work.md#move-the-time)                  |
+| A query of a repository                                  | `a.Get[*repositories.TaskRepository]()`, then the method                 |
+| A command                                                | `a.Command`                                                              |
+| A service with many rules, and no database               | [A small application](#test-one-service-alone) with this service         |
+| A function that only calculates, such as `sortByDueDate` | The function. You need nothing from gusset.                              |
 
 ## Write the test package
 

@@ -49,7 +49,7 @@ func source(t *testing.T, visit func(text string)) {
 }
 
 var (
-	messageTable = regexp.MustCompile(`(?m)^\| Mistake \| Message \|\n\|[-|]+\n((?:\|.*\n)+)`)
+	messageTable = regexp.MustCompile(`(?m)^\| Mistake +\| Message +\|\n\|[-| ]+\n((?:\|.*\n)+)`)
 	code         = regexp.MustCompile("`([^`]+)`")
 	verb         = regexp.MustCompile(`%[qsvdwT]`)
 )

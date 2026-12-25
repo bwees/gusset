@@ -93,8 +93,10 @@ type Operation struct {
 
 // Add adds a route. It panics for a tag that is not correct, as Huma does.
 func (d *Document) Add(o Operation) {
-	op := &huma.Operation{Method: o.Method, Path: o.Path, OperationID: o.ID, Tags: []string{o.Tag}, Summary: o.Summary, Deprecated: o.Deprecated,
-		Responses: map[string]*huma.Response{}, Extensions: map[string]any{}, Security: []map[string][]string{}}
+	op := &huma.Operation{
+		Method: o.Method, Path: o.Path, OperationID: o.ID, Tags: []string{o.Tag}, Summary: o.Summary, Deprecated: o.Deprecated,
+		Responses: map[string]*huma.Response{}, Extensions: map[string]any{}, Security: []map[string][]string{},
+	}
 	for _, p := range o.Parameters {
 		op.Parameters = append(op.Parameters, &huma.Param{Name: p.Name, In: p.In, Required: p.Required, Schema: p.Value.schema})
 	}

@@ -126,7 +126,7 @@ func (h hidden) Error() string { return strings.ReplaceAll(h.error.Error(), h.id
 func (h hidden) Unwrap() error { return h.error }
 
 func (e *engine) Create(ctx context.Context, pattern string, size int64, item []byte) (string, error) {
-	u := &upload{info: info{Route: pattern, Item: item, Size: size}, id: rand.Text()}
+	u := &upload{Route: pattern, Item: item, Size: size, id: rand.Text()}
 	e.locks.try(u.id, func() {}) // nobody else knows the ID
 	defer e.locks.unlock(u.id)
 	if err := e.files.add(u.id, u.info); err != nil {

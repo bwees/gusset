@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"sync"
 	"testing"
 
@@ -51,7 +52,7 @@ func (r router) WithGroup(name string) slog.Handler {
 }
 
 func (r router) add(fn func(slog.Handler) slog.Handler) slog.Handler {
-	return router{fn(r.Handler), append(r.with[:len(r.with):len(r.with)], fn)}
+	return router{fn(r.Handler), append(slices.Clip(r.with), fn)}
 }
 
 // Output writes to the log of t until the test ends. Go panics on a later line.

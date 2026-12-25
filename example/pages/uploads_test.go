@@ -95,11 +95,11 @@ func TestAnUploadOfThePages(t *testing.T) {
 	}})
 	ann := a.Visitor().With("Authorization", "Bearer session-of-ann").With("Tus-Resumable", "1.0.0")
 
-	begin := httptest.NewRequest("POST", "/api/tasks/7/files?name=plan.txt", nil)
+	begin := httptest.NewRequest(http.MethodPost, "/api/tasks/7/files?name=plan.txt", nil)
 	begin.Header.Set("Upload-Length", "8")
 	address := ann.Send(begin).Header().Get("Location")
 
-	part := httptest.NewRequest("PATCH", address, strings.NewReader("the plan"))
+	part := httptest.NewRequest(http.MethodPatch, address, strings.NewReader("the plan"))
 	part.Header.Set("Upload-Offset", "0")
 	part.Header.Set("Content-Type", "application/offset+octet-stream")
 	if got := ann.Send(part); got.Code != http.StatusNoContent {

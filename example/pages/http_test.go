@@ -222,7 +222,7 @@ func TestAPlainHandlerOfThePages(t *testing.T) {
 	})
 	ann := a.Visitor().With("X-User", "ann")
 	for path, want := range map[string]string{"plan.txt": "the plan", "none": `"code":"not_found"`} {
-		answer := ann.Send(httptest.NewRequest("GET", "/files/"+path, nil))
+		answer := ann.Send(httptest.NewRequest(http.MethodGet, "/files/"+path, nil))
 		if !strings.Contains(answer.Body.String(), want) {
 			t.Errorf("%s: %s", path, answer.Body)
 		}

@@ -21,17 +21,17 @@ With jobs in memory or on SQLite, use one process.
 
 ## Know what runs where
 
-| | One process | Many processes on Postgres |
-|---|---|---|
-| Routes | This process | Each process |
-| A job | This process | One process |
-| An `Event` handler | This process | The process that publishes |
-| An `EventEverywhere` handler | This process | Each process |
-| A run of a schedule | This process | One process |
-| `h.Run` | This process | One process |
-| `h.Run` with `EachProcess` | This process | Each process |
-| Live events | Its browsers | The browsers of all processes |
-| `Migrate` at startup | This process | One process at a time |
+|                              | One process  | Many processes on Postgres    |
+| ---------------------------- | ------------ | ----------------------------- |
+| Routes                       | This process | Each process                  |
+| A job                        | This process | One process                   |
+| An `Event` handler           | This process | The process that publishes    |
+| An `EventEverywhere` handler | This process | Each process                  |
+| A run of a schedule          | This process | One process                   |
+| `h.Run`                      | This process | One process                   |
+| `h.Run` with `EachProcess`   | This process | Each process                  |
+| Live events                  | Its browsers | The browsers of all processes |
+| `Migrate` at startup         | This process | One process at a time         |
 
 Three rules make this possible:
 

@@ -18,10 +18,10 @@ ann, bob := a.User(schema.User{Name: "Ann"}), a.User(schema.User{})
 
 `gussettest.New(t, build, options)` starts the application that `build` describes, and stops it after the test.
 
-| Field of `gussettest.Options` | Meaning |
-|---|---|
-| `Fakes []any` | Structs that replace outside systems |
-| `Config func(c *C)` | Changes the default configuration |
+| Field of `gussettest.Options` | Meaning                              |
+| ----------------------------- | ------------------------------------ |
+| `Fakes []any`                 | Structs that replace outside systems |
+| `Config func(c *C)`           | Changes the default configuration    |
 
 The configuration comes from these steps:
 
@@ -32,44 +32,44 @@ The configuration comes from these steps:
 
 The web server listens on a free port of `127.0.0.1`, also when your configuration has a different one. Tests can thus run at the same time.
 
-| Method of `App` | What it does |
-|---|---|
-| `Get[T]()` | Returns a component, such as `*repositories.TaskRepository` |
-| `Command(name, args...)` | Runs a command, and returns its output without the last line end, and its error |
-| `URL()` | Returns the address of the running server, for a protocol that a client does not have, such as a WebSocket |
-| `Visitor()` | Returns a new client that is not signed in, with its own address |
+| Method of `App`          | What it does                                                                                               |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `Get[T]()`               | Returns a component, such as `*repositories.TaskRepository`                                                |
+| `Command(name, args...)` | Runs a command, and returns its output without the last line end, and its error                            |
+| `URL()`                  | Returns the address of the running server, for a protocol that a client does not have, such as a WebSocket |
+| `Visitor()`              | Returns a new client that is not signed in, with its own address                                           |
 
 ## Requests
 
-| Method of a client | What it does |
-|---|---|
-| `Get`, `Post`, `Put`, `Patch`, `Delete` | Sends the input, and returns the output in the type that you give. An error status fails the test. |
-| `Fails(code, method, path, input)` | Expects an error with this code, and returns it as `web.Problem` |
-| `Do(method, path, input)` | Returns the complete response, for example for a file or a header |
-| `Send(request)` | Sends an `*http.Request` of your own with a complete path, for a [normal handler](../guide/routes.md#use-a-normal-http-handler) or an [upload in parts](../guide/uploads.md#test-an-upload) |
-| `Root()` | The same client, with the same cookies, for complete paths. Use it for a route with [`Root`](../guide/routes.md#use-a-short-address): `browser.Root().Do("GET", "/s/abc/file", nil)`. |
-| `With(name, value)` | A new client that also sends this header. It has no cookies. |
-| `Live(path)` | Opens a WebSocket connection to an endpoint for [live events](../guide/live-events.md) |
+| Method of a client                      | What it does                                                                                                                                                                                |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Get`, `Post`, `Put`, `Patch`, `Delete` | Sends the input, and returns the output in the type that you give. An error status fails the test.                                                                                          |
+| `Fails(code, method, path, input)`      | Expects an error with this code, and returns it as `web.Problem`                                                                                                                            |
+| `Do(method, path, input)`               | Returns the complete response, for example for a file or a header                                                                                                                           |
+| `Send(request)`                         | Sends an `*http.Request` of your own with a complete path, for a [normal handler](../guide/routes.md#use-a-normal-http-handler) or an [upload in parts](../guide/uploads.md#test-an-upload) |
+| `Root()`                                | The same client, with the same cookies, for complete paths. Use it for a route with [`Root`](../guide/routes.md#use-a-short-address): `browser.Root().Do("GET", "/s/abc/file", nil)`.       |
+| `With(name, value)`                     | A new client that also sends this header. It has no cookies.                                                                                                                                |
+| `Live(path)`                            | Opens a WebSocket connection to an endpoint for [live events](../guide/live-events.md)                                                                                                      |
 
-| Method of a live connection | What it does |
-|---|---|
-| `Events[T](name)` | Returns all events with this name that the client received. `T` is the type of the data. |
-| `Emit[Out](name, input)` | Sends an event, and returns the output in the type that you give. A problem fails the test. |
-| `Fails(code, name, input)` | Expects an error with this code, and returns it as `web.Problem` |
-| `Closed()` | Says if the server ended the connection |
-| `Close()` | Loses the connection, and waits for the hooks |
+| Method of a live connection | What it does                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------------- |
+| `Events[T](name)`           | Returns all events with this name that the client received. `T` is the type of the data.    |
+| `Emit[Out](name, input)`    | Sends an event, and returns the output in the type that you give. A problem fails the test. |
+| `Fails(code, name, input)`  | Expects an error with this code, and returns it as `web.Problem`                            |
+| `Closed()`                  | Says if the server ended the connection                                                     |
+| `Close()`                   | Loses the connection, and waits for the hooks                                               |
 
 ## Background work
 
-| Method of `App` | What it does |
-|---|---|
-| `Settle()` | Waits for all work, at most 10 seconds. Work that gave up fails the test. |
-| `Publish(event)`, `Enqueue(job)` | Sends it as a service does, then settles |
-| `Events[E]()` | All events of this type that were published, in order |
-| `Jobs[J]()` | All jobs of this type that were sent, in order |
-| `GaveUp()` | Settles, and returns the work that gave up |
-| `Now()` | The time of the application |
-| `Advance(duration)` | Settles, moves the clock, starts the work that is due, and settles |
+| Method of `App`                  | What it does                                                              |
+| -------------------------------- | ------------------------------------------------------------------------- |
+| `Settle()`                       | Waits for all work, at most 10 seconds. Work that gave up fails the test. |
+| `Publish(event)`, `Enqueue(job)` | Sends it as a service does, then settles                                  |
+| `Events[E]()`                    | All events of this type that were published, in order                     |
+| `Jobs[J]()`                      | All jobs of this type that were sent, in order                            |
+| `GaveUp()`                       | Settles, and returns the work that gave up                                |
+| `Now()`                          | The time of the application                                               |
+| `Advance(duration)`              | Settles, moves the clock, starts the work that is due, and settles        |
 
 These methods work in the same way with jobs in memory and with `river.Module`. With the module, each failed attempt of a handler takes about 0.25 s, because River stores failures in groups. In memory, there is no delay.
 
@@ -77,11 +77,11 @@ These methods work in the same way with jobs in memory and with `river.Module`. 
 
 `gussettest.Calls[T]` stores the calls of a fake. It is safe when handlers run at the same time.
 
-| Method | What it does |
-|---|---|
-| `Record(call) error` | Stores the call, or returns the error that the test asked for |
-| `All()` | The calls that did not fail, in order |
-| `FailNext(times, err)` | The next calls fail |
+| Method                 | What it does                                                  |
+| ---------------------- | ------------------------------------------------------------- |
+| `Record(call) error`   | Stores the call, or returns the error that the test asked for |
+| `All()`                | The calls that did not fail, in order                         |
+| `FailNext(times, err)` | The next calls fail                                           |
 
 `gussettest.Unique(prefix)` returns a name that no other call gets, such as `project-7`.
 
@@ -112,10 +112,10 @@ work gave up. If the test expects this, call GaveUp:
     payload: {"taskId":"0197a3b0-6f1e-7c55-a3c1-0242ac120002"}
 ```
 
-| Mistake | Message |
-|---|---|
-| A handler does not end | `work is not done after 10s: events.MailAssignee` |
-| The input does not have the ID of the path | `POST /tasks/{id}: struct {} has no field with the tag path:"id"` |
-| A fake that nothing uses | `nothing uses the fake todotest.Mailer. Only an interface parameter of a constructor can get a fake. The application has these interfaces: repositories.Mailer` |
-| A wrong configuration | `the configuration of the test is not correct: MIN_WORKERS must not be above MAX_WORKERS` |
-| No such component | `the application has no component *repositories.TaskRepository` |
+| Mistake                                    | Message                                                                                                                                                         |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A handler does not end                     | `work is not done after 10s: events.MailAssignee`                                                                                                               |
+| The input does not have the ID of the path | `POST /tasks/{id}: struct {} has no field with the tag path:"id"`                                                                                               |
+| A fake that nothing uses                   | `nothing uses the fake todotest.Mailer. Only an interface parameter of a constructor can get a fake. The application has these interfaces: repositories.Mailer` |
+| A wrong configuration                      | `the configuration of the test is not correct: MIN_WORKERS must not be above MAX_WORKERS`                                                                       |
+| No such component                          | `the application has no component *repositories.TaskRepository`                                                                                                 |

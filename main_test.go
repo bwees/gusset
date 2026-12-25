@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -92,7 +93,7 @@ func (o *operator) slow(context.Context, gusset.None) (string, error) {
 
 func program(env []string, args ...string) *exec.Cmd {
 	c := exec.Command(os.Args[0], args...)
-	c.Env = append(env, envProgram+"=1", "PATH="+os.Getenv("PATH"))
+	c.Env = slices.Concat(env, []string{envProgram + "=1", "PATH=" + os.Getenv("PATH")})
 	return c
 }
 
