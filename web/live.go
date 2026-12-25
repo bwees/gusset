@@ -79,7 +79,6 @@ type Live struct {
 	join, leave socketio.Hook
 	messages    map[string]func(ctx context.Context, conn *socketio.Connection, data []byte) (any, error)
 	sends       map[reflect.Type][]func(event any) (name string, data any)
-	names       []string // of sends
 	used        bool
 
 	sockets *socketio.Server // after check
@@ -206,7 +205,6 @@ func (l *Live) Send[E, D any](message func(E) ([]Room, D), options ...LiveOption
 		l.fail("two live events have the name %q. Give one a Name in web.LiveOptions", name)
 	}
 	l.events[name] = reflect.TypeFor[D]()
-	l.names = append(l.names, name)
 	l.sends[t] = append(l.sends[t], func(event any) (string, any) { _, data := message(event.(E)); return name, data })
 	l.handle(func(ctx context.Context, e E) error {
 		rooms, data := message(e)

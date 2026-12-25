@@ -984,20 +984,29 @@ type (
 		Name   string    `json:"name" gorm:"size:9" minLength:"1"`
 		Hidden string    `json:"-" min:"1"`
 		Owner  otherText `json:"-"`
+		Code   otherCode `json:"code"`
+	}
+	// otherCode is a text in JSON, so its fields do not matter.
+	otherCode struct {
+		Digits string `validate:"required"`
 	}
 )
 
-func (otherInUnion) Variants() map[Shape]any { return map[Shape]any{"done": otherData{}} }
+func (*otherCode) UnmarshalText([]byte) error { return nil }
+func (otherInUnion) Variants() map[Shape]any  { return map[Shape]any{"done": otherData{}} }
 
 func TestTheRulesOfOtherLibraries(t *testing.T) {
-	const end = ", and gusset does not read it. Use "
+	const end = ", and gusset does not read it. Use a tag such as minLength or minimum"
 	for want, register := range map[string]routes{
-		`POST /x: web_test.otherText.Title has the tag "validate"` + end + "minLength or maxLength": otherInput[otherText],
-		`POST /x: web_test.otherNumber.Pages has the tag "max"` + end + "minimum or maximum":        otherInput[otherNumber],
-		`POST /x: web_test.otherNames.Names has the tag "binding"` + end + "minItems or maxItems":   otherInput[otherBelow],
-		`POST /x: web_test.otherData.Done has the tag "valid"` + end + "the method Validate of the input": otherInput[struct {
+		`POST /x: otherText.Title has the tag "validate"` + end:          otherInput[otherText],
+		`POST /x: otherNumber.Pages has the tag "max"` + end:             otherInput[otherNumber],
+		`POST /x: web_test.otherNames.Names has the tag "binding"` + end: otherInput[otherBelow],
+		`POST /x: web_test.otherData.Done has the tag "valid"` + end: otherInput[struct {
 			Changes []otherInUnion `json:"changes"`
 		}],
+		`GET /x: web_test.otherText.Title has the tag "validate"` + end: func(r *web.Router) {
+			r.Get("/x", func(context.Context, struct{}) (otherText, error) { return otherText{}, nil }, web.Route{Access: web.Public(), ID: "x"})
+		},
 	} {
 		_, err := newServer(web.Config{}, &clock.Clock{}, register)
 		if err == nil || err.Error() != want {
@@ -1008,7 +1017,7 @@ func TestTheRulesOfOtherLibraries(t *testing.T) {
 }
 
 func otherInput[In any](r *web.Router) {
-	r.Post("/x", func(context.Context, In) (otherText, error) { return otherText{}, nil }, web.Route{Access: web.Public(), ID: "x"})
+	r.Post("/x", func(context.Context, In) (string, error) { return "", nil }, web.Route{Access: web.Public(), ID: "x"})
 }
 
 func compact(t *testing.T, document []byte) string {

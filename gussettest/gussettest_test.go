@@ -315,7 +315,7 @@ want the code "conflict"`,
 				}
 				screen.Events[string]("taskSharde")
 			},
-			`the endpoint /api/projects/1/live never sends the live event "taskSharde". It sends: taskShared, shared`,
+			`the application has no live event "taskSharde". It has: shared, taskShared`,
 		},
 		"no component": {
 			func(t testing.TB) { start(t).Get[*strings.Builder]() },

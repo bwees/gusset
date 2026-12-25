@@ -138,7 +138,7 @@ func (a *App) URL() string {
 type server interface {
 	http.Handler
 	URL() string
-	LiveEvents(r *http.Request) []string
+	LiveEvents() []string
 }
 
 func (a *App) server() server {

@@ -23,7 +23,7 @@ Before version 1, a change that breaks applications increases the second number:
 
 ## To 0.4.0
 
-> **The tags `validate`, `valid`, `binding`, `min` and `max` in an input stop the startup.** _Startup error._ gusset never read them. Use the [input tags](../reference/web.md#input-tags) of gusset.
+> **The tags `validate`, `valid`, `binding`, `min` and `max` stop the startup.** _Startup error._ They had no effect in an input, an output or the configuration. Use the [input tags](../reference/web.md#input-tags) of gusset.
 
 > **`web.Needs("")` stops the startup.** _Startup error._ It permitted each user who is signed in.
 > Before: `web.Needs("")`
@@ -31,7 +31,7 @@ Before version 1, a change that breaks applications increases the second number:
 
 > **A fake does not replace a missing constructor.** _The test fails._ Add the real constructor to the application. In a small application for one service, add the fake as a constructor.
 
-> **A test fails for a live event that the endpoint never sends.** _The test fails._ Correct the name in `Events`.
+> **A test fails for a live event that the application never sends.** _The test fails._ Correct the name in `Events`.
 
 > **The log has the text that you add to an `apperr` error.** _No message._ It is one line with the level `info`.
 

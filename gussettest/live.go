@@ -1,7 +1,6 @@
 package gussettest
 
 import (
-	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -39,8 +38,7 @@ const (
 // Live is an open Socket.IO connection.
 type Live struct {
 	t       testing.TB
-	path    string
-	names   []string // of the events that the endpoint sends
+	names   []string // of the events that the application sends
 	socket  *websocket.Conn
 	answers chan string   // to the marker and to Emit
 	ended   chan struct{} // after the last hook of the server
@@ -58,22 +56,20 @@ type liveEvent struct {
 // uses only WebSocket.
 func (c *Client) Live(path string) *Live {
 	c.t.Helper()
-	l := &Live{t: c.t, answers: make(chan string, 1), ended: make(chan struct{})}
+	l := &Live{t: c.t, names: c.handler.LiveEvents(), answers: make(chan string, 1), ended: make(chan struct{})}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer close(l.ended)
-		c.server.ServeHTTP(w, r)
+		c.handler.ServeHTTP(w, r)
 	}))
 	c.t.Cleanup(server.Close)
 	ctx, cancel := context.WithTimeout(c.t.Context(), liveWait)
 	defer cancel()
 	var err error
-	l.path = c.prefix + path
-	path = l.path + liveTransport
+	path = c.prefix + path + liveTransport
 	l.socket, _, err = websocket.Dial(ctx, server.URL+path, &websocket.DialOptions{HTTPHeader: c.headers(path)})
 	if err != nil {
 		c.t.Fatalf("live connection: %v", err)
 	}
-	l.names = c.server.LiveEvents(httptest.NewRequestWithContext(ctx, http.MethodGet, l.path, nil))
 	l.socket.SetReadLimit(-1)
 	c.t.Cleanup(func() { _ = l.socket.CloseNow() })
 	_, _, _ = l.socket.Read(ctx) // the open packet
@@ -194,11 +190,11 @@ func (l *Live) emit(name string, in, out any) (p *web.Problem) {
 	return p
 }
 
-// Events are the events with this name that the client received, in order. A name that the endpoint never sends fails the test.
+// Events are the events with this name that the client received, in order. A name that the application never sends fails the test.
 func (l *Live) Events[E any](name string) []E {
 	l.t.Helper()
 	if !slices.Contains(l.names, name) {
-		l.t.Fatalf("the endpoint %s never sends the live event %q. It sends: %s", l.path, name, cmp.Or(strings.Join(l.names, ", "), "nothing"))
+		l.t.Fatalf("the application has no live event %q. It has: %s", name, strings.Join(l.names, ", "))
 	}
 	l.catchUp()
 	l.mu.Lock()

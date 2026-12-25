@@ -135,9 +135,10 @@ func (m *Memory) logLost(ctx context.Context) {
 	defer m.mu.Unlock()
 	lost := map[string]int{}
 	for e := range m.messages {
-		if !slices.ContainsFunc(m.on.Schedules, func(s Schedule) bool { return s.Name == e.Handler.Name }) {
-			lost[e.Handler.Name]++
-		}
+		lost[e.Handler.Name]++
+	}
+	for _, s := range m.on.Schedules {
+		delete(lost, s.Name)
 	}
 	if len(lost) > 0 {
 		slog.WarnContext(ctx, "the stop lost jobs in memory. Add river.Module to keep them", "jobs", lost)

@@ -3,7 +3,6 @@ package schema
 import (
 	"encoding/json/v2"
 	"fmt"
-	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -19,68 +18,16 @@ var checks = []string{minimum, maximum, "multipleOf", "minLength", "maxLength", 
 // otherRules are the tags for rules in other libraries.
 var otherRules = []string{"validate", "valid", "binding", "min", "max"}
 
-// FindOtherRule returns an error for an input field with a rule that gusset does not read, also in the structs of its type.
-func FindOtherRule(owner reflect.Type, f reflect.StructField) error {
-	return findOtherRule(owner, f, map[reflect.Type]bool{})
-}
-
-func findOtherRule(owner reflect.Type, f reflect.StructField, seen map[reflect.Type]bool) error {
+// refuseOtherRules panics for a rule that would have no effect.
+func refuseOtherRules(owner string, f reflect.StructField) {
+	if !f.IsExported() || f.Tag.Get("json") == "-" {
+		return
+	}
 	for _, tag := range otherRules {
 		if _, found := f.Tag.Lookup(tag); found {
-			return fmt.Errorf("%s.%s has the tag %q, and gusset does not read it. Use %s", owner, f.Name, tag, rulesFor(f.Type))
+			panic(fmt.Errorf("%s has the tag %q, and gusset does not read it. Use a tag such as minLength or minimum", strings.TrimPrefix(owner+"."+f.Name, "."), tag))
 		}
 	}
-	return findBelow(f.Type, seen)
-}
-
-func findBelow(t reflect.Type, seen map[reflect.Type]bool) error {
-	switch t.Kind() {
-	case reflect.Pointer, reflect.Slice, reflect.Array, reflect.Map:
-		return findBelow(t.Elem(), seen)
-	case reflect.Struct:
-	default:
-		return nil
-	}
-	if seen[t] {
-		return nil
-	}
-	seen[t] = true
-	for f := range t.Fields() {
-		if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); name == "-" || !f.IsExported() && !f.Anonymous {
-			continue
-		}
-		if err := findOtherRule(t, f, seen); err != nil {
-			return err
-		}
-	}
-	_, payloads := variants(t)
-	for _, name := range slices.Sorted(maps.Keys(payloads)) {
-		if payload := reflect.TypeOf(payloads[name]); payload != nil {
-			if err := findBelow(payload, seen); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-// rulesFor names the tags of gusset for a type.
-func rulesFor(t reflect.Type) string {
-	if p, ok := reflect.TypeAssert[patched](reflect.Zero(t)); ok {
-		t = p.PatchedType()
-	}
-	if t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
-	switch zero := reflect.Zero(t); {
-	case t.Kind() == reflect.String:
-		return "minLength or maxLength"
-	case zero.CanInt() || zero.CanUint() || zero.CanFloat():
-		return "minimum or maximum"
-	case t.Kind() == reflect.Slice && t.Elem().Kind() != reflect.Uint8: // JSON has bytes as text
-		return "minItems or maxItems"
-	}
-	return "the method Validate of the input"
 }
 
 // CheckTags checks a value that does not come from a request, such as an environment variable, with the tags of an input. It

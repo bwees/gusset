@@ -32,15 +32,12 @@ func newRegistry() *registry {
 	return &registry{schemas: map[string]*huma.Schema{}, types: map[string]reflect.Type{}}
 }
 
-// patched is a patch.Field.
-type patched interface{ PatchedType() reflect.Type }
-
 func (r *registry) Schema(t reflect.Type, allowRef bool, hint string) *huma.Schema {
 	base, pointer := t, t.Kind() == reflect.Pointer
 	if pointer {
 		base = t.Elem()
 	}
-	if p, ok := reflect.TypeAssert[patched](reflect.Zero(base)); ok {
+	if p, ok := reflect.TypeAssert[interface{ PatchedType() reflect.Type }](reflect.Zero(base)); ok {
 		s := *r.Schema(p.PatchedType(), true, hint)
 		if s.Ref != "" {
 			panic(fmt.Errorf("%s: only a single value or a list can be set to null", base))
@@ -71,6 +68,9 @@ func (r *registry) Schema(t reflect.Type, allowRef bool, hint string) *huma.Sche
 	ref := r.name(base, hint, func() *huma.Schema {
 		if key, payloads := variants(base); key != nil {
 			return r.union(base, key, payloads)
+		}
+		for _, f := range reflect.VisibleFields(base) {
+			refuseOtherRules(base.String(), f)
 		}
 		return huma.SchemaFromType(r, base)
 	})
@@ -156,6 +156,7 @@ type Value struct {
 
 // Field reads the type and the tags of a field, such as minLength. owner is a part of the name for a type without one.
 func (d *Document) Field(f reflect.StructField, owner string) Value {
+	refuseOtherRules(owner, f)
 	return Value{d.registry, huma.SchemaFromField(d.registry, f, owner+f.Name)}
 }
 
