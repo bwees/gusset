@@ -1,4 +1,5 @@
 // Package socketio is a server for Socket.IO 4 clients, with long-polling and WebSocket. It is an http.Handler, and it does not know the rest of gusset.
+// The caller checks the origin of each request.
 package socketio
 
 import (
@@ -57,8 +58,6 @@ type Options struct {
 	Message func(ctx context.Context, c *Connection, event string, data jsontext.Value) (answer []any)
 	// Transports are the permitted ones. Empty is all.
 	Transports []string
-	// Origins are other sites whose pages can connect, such as "https://app.example.com". The own host always can.
-	Origins []string
 	// Broadcaster carries the messages of Topic between processes. Nil means one process.
 	Broadcaster Broadcaster
 	Topic       string
@@ -306,7 +305,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) accept(w http.ResponseWriter, r *http.Request) (*websocket.Conn, error) {
-	socket, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: s.opts.Origins})
+	socket, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
 	if err == nil {
 		socket.SetReadLimit(maxClientPacket)
 	}

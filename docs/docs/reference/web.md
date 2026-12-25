@@ -167,7 +167,7 @@ If the client accepts gzip, gusset compresses JSON of 1 KB or more.
 |---|---|---|
 | `WEB_ADDRESS` | The variable [`PORT`](variables-and-commands.md#variables), then the field `Port`, and then `:8080` | Where the server listens |
 | `WEB_TRUSTED_PROXIES` | None | [Your proxies](../operate/proxy.md), such as `172.18.0.0/16` |
-| `WEB_ORIGINS` | None | [Other origins](../guide/web-application.md#use-a-different-origin) that can use the API, such as `https://app.example.com`. Capital letters and a default port have no effect. |
+| `WEB_ORIGINS` | None | [Other origins](../guide/web-application.md#use-a-different-origin) that can use the API, such as `https://app.example.com`. `*` is all origins, without cookies. Capital letters and a default port have no effect. |
 
 Two fields have no variable. Set them in your code, before you call `web.Module(c.Web)`:
 
@@ -209,7 +209,7 @@ Each message about a route starts with its method and path, such as `GET /projec
 | A body in the input of a route with uploads | `services.StartFile has a json or a body tag, and the start of an upload has no body. Send the values as query or header` |
 | `r.Uploads` without its module | `r.Uploads needs uploads.Module. Add it to the modules` |
 | Only a part of a rate limit | `web.RateLimit needs Requests and Per, both above zero` |
-| A wrong origin | `the origin "app.example.com" must be a scheme and a host, such as https://app.example.com` |
+| A wrong origin | `the origin "app.example.com" must be a scheme and a host, such as https://app.example.com, or there is only *` |
 | Two routes with one operation ID | `GET /projects has the same operation ID "projectList". Set ID in web.Route` |
 | A function without a name | `the handler has no name. Set ID in web.Route, or use a method` |
 | Two types with one schema name | `two types have the schema name Task: schema.Task and events.Task. Rename one` |

@@ -218,15 +218,13 @@ func TestARefusedClientGetsTheReason(t *testing.T) {
 
 func TestStatusOfAConnectionThatCannotStart(t *testing.T) {
 	t.Parallel()
-	_, url := start(t, socketio.Options{Origins: []string{"https://photos.example.com"}, Transports: []string{socketio.WebSocket}})
+	_, url := start(t, socketio.Options{Transports: []string{socketio.WebSocket}})
 	for name, test := range map[string]struct {
 		header http.Header
 		status int
 	}{
-		"sign-in is broken":  {http.Header{"User": {"broken"}}, http.StatusServiceUnavailable},
-		"a different origin": {http.Header{"User": {"ann"}, "Origin": {"https://evil.example"}}, http.StatusForbidden},
-		"a different scheme": {http.Header{"User": {"ann"}, "Origin": {"http://photos.example.com"}}, http.StatusForbidden},
-		"an allowed origin":  {http.Header{"User": {"ann"}, "Origin": {"https://photos.example.com"}}, http.StatusSwitchingProtocols},
+		"sign-in is broken": {http.Header{"User": {"broken"}}, http.StatusServiceUnavailable},
+		"a page":            {http.Header{"User": {"ann"}, "Origin": {"https://photos.example.com"}}, http.StatusSwitchingProtocols},
 	} {
 		if _, res := dial(t, url+socketPath, test.header); res.StatusCode != test.status {
 			t.Errorf("%s: status %d, want %d", name, res.StatusCode, test.status)

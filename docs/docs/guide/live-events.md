@@ -156,7 +156,7 @@ Both know **only this process**. For the numbers of [many processes](processes.m
 
 For the other two, gusset finds the user with the same [sign-in function](sign-in.md) as for a route, so there is no second sign-in code. A browser sends its cookie. A mobile application sends the `Authorization` header. gusset ignores the `auth` option of the client.
 
-If your web application is on a different origin, set [`WEB_ORIGINS`](web-application.md#use-a-different-origin). A page of an origin that is not in the list cannot connect.
+If your web application is on a different origin, set [`WEB_ORIGINS`](web-application.md#use-a-different-origin). A page of an origin that is not in the list cannot connect. With `WEB_ORIGINS=*`, each page can connect without a cookie.
 
 If the server refuses or ends a connection, the client must sometimes [connect again itself](../reference/background-work.md#connection-errors-of-live-events).
 

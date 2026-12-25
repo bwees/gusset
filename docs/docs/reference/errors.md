@@ -45,7 +45,7 @@ gusset does not change an error of the database. Your [repository](../guide/data
 |---|---|---|
 | `invalid_json` | 400 | The body is not valid JSON |
 | `permission_missing` | 403 | The user does not have the permission. `detail` has its name. |
-| `cross_origin` | 403 | A page of a different site sent a change, and its origin is not in [`WEB_ORIGINS`](../guide/web-application.md#use-a-different-origin) |
+| `cross_origin` | 403 | A page of a different site sent a change or opened a WebSocket, and its origin is not in [`WEB_ORIGINS`](../guide/web-application.md#use-a-different-origin). With `*`, only a request with a cookie gets this. |
 | `route_not_found` | 404 | No route has this path |
 | `method_not_allowed` | 405 | The path exists with a different method. The header `Allow` has the list. |
 | `body_too_large` | 413 | The body is larger than the limit |

@@ -593,11 +593,15 @@ func TestAPageOfADifferentSite(t *testing.T) {
 	const site, lan, evil = "https://app.example.com", "http://todo.lan:8080", "https://evil.example"
 	s := serve(t, web.Config{Origins: []string{"https://App.example.com:443", lan}}, func(r *web.Router) {
 		r.Get("/", ok, web.Route{Access: web.SignedIn(), ID: "read"})
+		r.Get("/open", ok, web.Route{Access: web.Public(), ID: "open"})
 		r.Post("/", ok, web.Route{Access: web.Public(), ID: "write"})
 	})
 	for origin, code := range map[string]string{evil: "cross_origin", "http://app.example.com": "cross_origin", site: "", lan: "", "http://example.com": "", "": ""} {
 		got := call(s, "POST", "/api/", "", "Origin", origin)
 		listed := origin == site || origin == lan
+		if socket := call(s, "GET", "/api/open", "", "Origin", origin, "Upgrade", "websocket"); socket.Problem.Code != code {
+			t.Errorf("a WebSocket from %q: %d %s", origin, socket.Code, socket.Body)
+		}
 		if got.Problem.Code != code || listed != (got.Header().Get("Access-Control-Allow-Origin") == origin && origin != "") {
 			t.Errorf("%q: %d %v %s", origin, got.Code, got.Header(), got.Body)
 		}
@@ -617,9 +621,43 @@ func TestAPageOfADifferentSite(t *testing.T) {
 		t.Errorf("a refused request: %d %v", refused.Code, h)
 	}
 	for _, wrong := range []string{"app.example.com", "https://app.example.com/path", "https://*.example.com", "*"} {
-		if _, err := newServer(web.Config{Origins: []string{wrong}}, &clock.Clock{}); err == nil || !strings.Contains(err.Error(), wrong) {
+		if _, err := newServer(web.Config{Origins: []string{site, wrong}}, &clock.Clock{}); err == nil || !strings.Contains(err.Error(), wrong) {
 			t.Errorf("origin %s: %v", wrong, err)
 		}
+	}
+}
+
+func TestAPageOfEachSite(t *testing.T) {
+	const page, own = "capacitor://localhost", "http://example.com"
+	s := serve(t, web.Config{Origins: []string{"*"}}, func(r *web.Router) {
+		r.Get("/", ok, web.Route{Access: web.Public(), ID: "read"})
+		r.Post("/", ok, web.Route{Access: web.SignedIn(), ID: "write"})
+	})
+	for name, test := range map[string]struct {
+		method, origin, header, value string
+		code                          string
+	}{
+		"a token":                        {"POST", page, "Authorization", "ann", ""},
+		"a cookie":                       {"POST", page, "Cookie", "session=1", "cross_origin"},
+		"a cookie that only reads":       {"GET", page, "Cookie", "session=1", ""},
+		"a cookie of the own page":       {"POST", own, "Cookie", "session=1", "unauthorized"},
+		"a WebSocket without a sign-in":  {"GET", page, "Upgrade", "websocket", ""},
+		"a mobile application, no token": {"POST", "", "X-App", "1", "unauthorized"},
+	} {
+		got := call(s, test.method, "/api/", "", "Origin", test.origin, test.header, test.value)
+		if h := got.Header(); got.Problem.Code != test.code || test.origin != "" && h.Get("Access-Control-Allow-Origin") != "*" || h.Get("Access-Control-Allow-Credentials") != "" {
+			t.Errorf("%s: %d %v %s", name, got.Code, h, got.Body)
+		}
+	}
+	if got := call(s, "GET", "/api/", "", "Origin", page, "Upgrade", "websocket", "Cookie", "session=1"); got.Problem.Code != "cross_origin" {
+		t.Errorf("a WebSocket with a cookie: %d", got.Code)
+	}
+	got := call(s, "OPTIONS", "/api/", "", "Origin", page, "Access-Control-Request-Method", "PATCH", "Access-Control-Request-Headers", "authorization,x-app")
+	if other := call(s, "OPTIONS", "/api/", "", "Access-Control-Request-Method", "PATCH"); other.Problem.Code != "method_not_allowed" {
+		t.Errorf("a program without an origin: %d %s", other.Code, other.Body)
+	}
+	if h := got.Header(); got.Code != http.StatusNoContent || h.Get("Access-Control-Allow-Origin") != "*" || h.Get("Access-Control-Allow-Headers") != "authorization,x-app" || !strings.Contains(h.Get("Access-Control-Allow-Methods"), "PATCH") {
+		t.Errorf("preflight: %d %v", got.Code, h)
 	}
 }
 
