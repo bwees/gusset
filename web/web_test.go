@@ -991,8 +991,8 @@ type (
 		Digits string `validate:"required"`
 	}
 	otherHidden struct {
-		otherCode `json:"-"`
-		Title     string `json:"title"`
+		otherText `json:"-"`
+		Name      string `json:"name"`
 	}
 )
 
