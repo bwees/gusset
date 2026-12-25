@@ -54,13 +54,14 @@ func New(s Spec) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	used, err := connect(all, s.Fakes, s.Hints)
-	order, circles := sortBySource(used)
-	if err := errors.Join(err, checkRules(all, s), circles); err != nil {
+	missing := connect(all, s.Hints)
+	order, circles := sortBySource(all)
+	used, unused := replace(order, s.Fakes) // last, so that a fake does not hide a mistake
+	if err := errors.Join(unused, missing, checkRules(all, s), circles); err != nil {
 		return nil, err
 	}
 	a := &App{}
-	if err := a.build(order); err != nil {
+	if err := a.build(used); err != nil {
 		return nil, errors.Join(err, a.close())
 	}
 	var parts []Part

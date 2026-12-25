@@ -28,8 +28,8 @@ gusset adds the **request ID** to each line with `ctx`. The response has the sam
 ### Know the lines of gusset
 
 - **`error`:** a request with status 500, with the error. A panic also has the stack. Also a handler that gave up.
-- **`warn`:** a handler that failed and will run again, a refused permission, and a [proxy that is not in the list](../operate/proxy.md).
-- **`info`:** the start and the stop, with the version and the address.
+- **`warn`:** a handler that failed and will run again, a refused permission, a [proxy that is not in the list](../operate/proxy.md), and jobs in memory that a stop loses.
+- **`info`:** the start and the stop, with the version and the address. Also a request whose error has [text that the client does not see](errors.md#all-other-errors).
 - **`debug`:** each request and each job.
 
 A response with a status from 400 to 499 is not an `error`, because the client made the mistake.

@@ -52,7 +52,7 @@ You can thus return an error of the database without a change. Change it only if
 The client sees the text of an `apperr` error. Do not put internal text in it.
 :::
 
-If you wrap it with `fmt.Errorf`, the client sees only the `apperr` error. Nobody sees the text that you add, because the log does not get it.
+If you wrap it with `fmt.Errorf`, the client sees only the `apperr` error. The complete text goes to the log, as a line with the level `info`. An error without more text gets no line.
 
 A message about a wrong input never contains the value, because the value can be a password.
 

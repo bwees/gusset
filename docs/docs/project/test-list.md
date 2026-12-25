@@ -13,6 +13,7 @@ Tested:
 
 - No rules, rules for all layers, rules for one layer, a rule that permits its own layer, an empty layer, and a wrong name.
 - A rule through an interface, also when a fake replaces it.
+- A fake does not hide a missing real component.
 - The todo application with its seven layers.
 - The order of `Migrate`, `OnStart`, `OnStop` and `Close`, and what occurs when one of them returns an error.
 - Each row of the [startup errors](../reference/interfaces.md#startup-errors), with the complete message. All errors are in one result.
@@ -162,7 +163,7 @@ Tested, on SQLite and on Postgres 18:
 - The first five [startup errors](../reference/background-work.md#startup-errors), and `WritesOnce` with jobs in memory.
 - In memory: the order, `Unique`, `GaveUp`, delays, schedules, no job after a rollback, and the error in a command.
 
-- In memory: `Workers`, a slow handler that does not stop the others, the wait between attempts, a schedule that changes, a long task that fails and starts again, and a stop that waits for a handler.
+- In memory: `Workers`, a slow handler that does not stop the others, the wait between attempts, a schedule that changes, a long task that fails and starts again, a stop that waits for a handler, and the log line for the jobs that it loses.
 
 Not tested:
 

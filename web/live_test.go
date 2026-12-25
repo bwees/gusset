@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"net/http"
 	"strings"
@@ -47,7 +48,7 @@ func (s *signIn) RegisterInputs(in *web.Inputs) { in.SignIn(s.user, web.Bearer) 
 func (*signIn) user(_ context.Context, r *http.Request) (User, error) {
 	name := r.Header.Get("Authorization")
 	if name == "" {
-		return User{}, apperr.Unauthorized("sign in first")
+		return User{}, fmt.Errorf("no header: %w", apperr.Unauthorized("sign in first"))
 	}
 	return User{ID: name, SessionID: name + "-session"}, nil
 }
@@ -87,7 +88,7 @@ func (c *live) registerPublic(l *web.Live) {
 			panic("in a handler")
 		}
 		if err := conn.SetRooms(ctx, web.Room(in.Route)); err != nil {
-			return "", err
+			return "", fmt.Errorf("join: %w", err)
 		}
 		name := "nobody"
 		if in.User != nil {
@@ -194,6 +195,22 @@ func TestARefusedConnectionGetsTheProblemOfARoute(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(strings.TrimPrefix(string(packet), "44")), &answer, json.MatchCaseInsensitiveNames(true)); err != nil || answer.Data.Status != http.StatusUnauthorized || answer.Message != "sign in first" {
 		t.Error(string(packet), err)
+	}
+}
+
+func TestTheTextAroundAnErrorOfALiveConnectionIsInTheLog(t *testing.T) {
+	a := startLive(t)
+	ann := as(a, "ann").Live("/routes")
+	logs := captureLogs(t, slog.LevelInfo)
+	ann.Fails("forbidden", "watchRoute", watchRoute{Route: "shut"})
+	refused := call(a.Get[http.Handler](), "GET", "/api/live?EIO=4&transport=polling", "")
+	for _, want := range []string{
+		`level=INFO msg="live event of a client failed" event=watchRoute error="join: this route is shut"`,
+		`level=INFO msg="live sign-in failed" route=/api/live error="no header: sign in first"`,
+	} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("no line %s in\n%s%s", want, logs, refused.Body)
+		}
 	}
 }
 

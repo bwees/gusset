@@ -101,7 +101,7 @@ a.Settle()
 got := screen.Events[events.NotificationCreated]("NotificationCreated")
 ```
 
-`Events` returns all events with this name that the client received. Call `a.Settle()` first. Then an empty list means that the client gets no event.
+`Events` returns all events with this name that the client received. Call `a.Settle()` first. Then an empty list means that the client gets no event. A name that the endpoint never sends fails the test, so a new name of an event cannot hide.
 
 `Closed` says if the server ended the connection, for example after a new password:
 

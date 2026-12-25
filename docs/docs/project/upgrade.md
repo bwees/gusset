@@ -21,6 +21,22 @@ An entry has this form:
 
 Before version 1, a change that breaks applications increases the second number: `0.3.0` to `0.4.0`. Each other change increases the third number.
 
+## To 0.4.0
+
+> **The tags `validate`, `valid`, `binding`, `min` and `max` in an input stop the startup.** _Startup error._ gusset never read them. Use the [input tags](../reference/web.md#input-tags) of gusset.
+
+> **`web.Needs("")` stops the startup.** _Startup error._ It permitted each user who is signed in.
+> Before: `web.Needs("")`
+> After: `web.SignedIn()`
+
+> **A fake does not replace a missing constructor.** _The test fails._ Add the real constructor to the application. In a small application for one service, add the fake as a constructor.
+
+> **A test fails for a live event that the endpoint never sends.** _The test fails._ Correct the name in `Events`.
+
+> **The log has the text that you add to an `apperr` error.** _No message._ It is one line with the level `info`.
+
+> **The log has the jobs in memory that a stop loses.** _No message._ It is one line with the level `warn`.
+
 ## To 0.3.0
 
 Stop the old version before you start the new one, or accept this effect: while both run, a live event reaches only the clients of its own version.

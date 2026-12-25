@@ -32,19 +32,19 @@ var (
 // Client is one browser or one program. It calls the routes without a network, keeps cookies, and has its own address.
 type Client struct {
 	t       testing.TB
-	handler http.Handler
+	server  server
 	header  http.Header
 	jar     http.CookieJar
 	address string
 	prefix  string
 }
 
-func newClient(t testing.TB, handler http.Handler) *Client {
+func newClient(t testing.TB, s server) *Client {
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &Client{t: t, handler: handler, header: http.Header{}, jar: jar, address: nextAddress(), prefix: apiPrefix}
+	return &Client{t: t, server: s, header: http.Header{}, jar: jar, address: nextAddress(), prefix: apiPrefix}
 }
 
 func nextAddress() string {
@@ -55,7 +55,7 @@ func nextAddress() string {
 
 // With is a new client that sends one more header with each request. It has no cookies.
 func (c *Client) With(name, value string) *Client {
-	out := newClient(c.t, c.handler)
+	out := newClient(c.t, c.server)
 	out.header, out.address, out.prefix = c.header.Clone(), c.address, c.prefix
 	out.header.Set(name, value)
 	return out
@@ -155,7 +155,7 @@ func (c *Client) Send(r *http.Request) *httptest.ResponseRecorder {
 	if r.Body == nil {
 		r.Body = http.NoBody // as a real server does
 	}
-	c.handler.ServeHTTP(w, r)
+	c.server.ServeHTTP(w, r)
 	c.jar.SetCookies(site(r.URL.Path), w.Result().Cookies())
 	return w
 }

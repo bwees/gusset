@@ -186,6 +186,8 @@ Use a fake only when the real system is outside of your machine, costs money, or
 
 Only an interface can get a fake. The compiler does not accept a different struct for `*repositories.TaskRepository`. gusset refuses a fake that nothing uses. So a test never sends a real mail because a method has a wrong signature. gusset still builds the real `MailClient`, but nothing uses it. A fake also replaces a constructor that returns the interface, such as `NewStorage`.
 
+gusset checks the real constructors before it uses the fakes. So a test fails if the application has no real `Mailer`, because the server does not start without it.
+
 ## Test one service alone
 
 Some components have no constructor that you can call, such as `*session.Sessions`, `*gusset.Events` and `*gusset.Clock`. To test a service that needs one of them, start a small application. It has only this service, and the modules that it needs:
@@ -201,7 +203,9 @@ func TestAGuest(t *testing.T) {
 	guests := a.Get[*GuestService]()
 ```
 
-`NewSessionsInMemory` makes a [`session.Store`](sessions.md#write-the-queries) with a map. This test needs no database, no route and no configuration. It does not test your queries, so prefer the route for a service of a real application.
+`NewSessionsInMemory` makes a [`session.Store`](sessions.md#write-the-queries) with a map. It is a normal constructor here, because `Fakes` only replaces what an application already has. For a fake that the test looks at, write `func() *Mailer { return mailer }`.
+
+This test needs no database, no route and no configuration. It does not test your queries, so prefer the route for a service of a real application.
 
 ## Test a command
 

@@ -39,7 +39,8 @@ var start = time.Date(2035, time.January, 1, 12, 0, 0, 0, time.UTC)
 
 // Options changes the application of one test. C is the configuration of the application.
 type Options[C any] struct {
-	// Fakes replace outside systems. Each one must implement an interface that a constructor asks for.
+	// Fakes replace outside systems. Each one must implement an interface that a constructor asks for. The application must also
+	// be complete without them. In a small application for one service, a fake is a normal constructor.
 	Fakes []any
 	// Config changes the default configuration. Give the application an empty database here.
 	Config func(c *C)
@@ -137,6 +138,7 @@ func (a *App) URL() string {
 type server interface {
 	http.Handler
 	URL() string
+	LiveEvents(r *http.Request) []string
 }
 
 func (a *App) server() server {

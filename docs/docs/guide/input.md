@@ -69,7 +69,7 @@ Add the rule as a tag:
 Name string `json:"name" minLength:"1" maxLength:"200"`
 ```
 
-There are rules for text, numbers and lists. See [all input tags](../reference/web.md#input-tags).
+There are rules for text, numbers and lists. See [all input tags](../reference/web.md#input-tags). A tag for the rules of a different library, such as `validate`, stops the startup.
 
 If a rule compares two fields, add the method `Validate`. gusset calls it after the checks of the tags:
 

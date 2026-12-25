@@ -79,9 +79,20 @@ func isConstructor(t reflect.Type) bool {
 	return len(outs) > 0 && outs[0] != errorType && (len(outs) == 1 || len(outs) == 2 && outs[1] == errorType)
 }
 
-// connect finds the source of each parameter. It returns the constructors without those that a fake replaces.
-func connect(all []*constructor, fakes []any, hints map[reflect.Type]string) ([]*constructor, error) {
+// connect finds the source of each parameter.
+func connect(all []*constructor, hints map[reflect.Type]string) error {
 	var errs []error
+	for _, c := range all {
+		for _, want := range c.in {
+			from, err := find(all, c, want, hints)
+			c.sources, errs = append(c.sources, source{constructor: from}), append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// replace gives a fake to each interface that it implements. It returns the constructors without those that a fake replaces.
+func replace(all []*constructor, fakes []any) ([]*constructor, error) {
 	used := make([]bool, len(fakes))
 	var wanted []string
 	fakeFor := func(t reflect.Type) (reflect.Value, bool) {
@@ -93,16 +104,11 @@ func connect(all []*constructor, fakes []any, hints map[reflect.Type]string) ([]
 		return reflect.ValueOf(fakes[at]), true
 	}
 	for _, c := range all {
-		for _, want := range c.in {
-			from, err := find(all, c, want, hints)
-			s := source{constructor: from}
+		for i, want := range c.in {
 			if c.layer != PartLayer && want.Kind() == reflect.Interface {
 				wanted = append(wanted, text(want))
-				if fake, ok := fakeFor(want); ok {
-					s.fake, err = fake, nil
-				}
+				c.sources[i].fake, _ = fakeFor(want)
 			}
-			c.sources, errs = append(c.sources, s), append(errs, err)
 		}
 	}
 	var unused []error
@@ -116,7 +122,7 @@ func connect(all []*constructor, fakes []any, hints map[reflect.Type]string) ([]
 	return slices.DeleteFunc(slices.Clone(all), func(c *constructor) bool {
 		_, replaced := fakeFor(c.out)
 		return replaced && c.layer != PartLayer
-	}), errors.Join(append(unused, errs...)...)
+	}), errors.Join(unused...)
 }
 
 // find returns the constructor for a parameter of c. An interface gets the constructor that returns it, or the only
@@ -200,7 +206,7 @@ func sortBySource(all []*constructor) ([]*constructor, error) {
 		seen[c] = true
 		path = append(path, c)
 		for _, s := range c.sources {
-			if s.constructor != nil && !s.fake.IsValid() {
+			if s.constructor != nil {
 				visit(s.constructor)
 			}
 		}

@@ -32,12 +32,15 @@ func newRegistry() *registry {
 	return &registry{schemas: map[string]*huma.Schema{}, types: map[string]reflect.Type{}}
 }
 
+// patched is a patch.Field.
+type patched interface{ PatchedType() reflect.Type }
+
 func (r *registry) Schema(t reflect.Type, allowRef bool, hint string) *huma.Schema {
 	base, pointer := t, t.Kind() == reflect.Pointer
 	if pointer {
 		base = t.Elem()
 	}
-	if p, ok := reflect.TypeAssert[interface{ PatchedType() reflect.Type }](reflect.Zero(base)); ok {
+	if p, ok := reflect.TypeAssert[patched](reflect.Zero(base)); ok {
 		s := *r.Schema(p.PatchedType(), true, hint)
 		if s.Ref != "" {
 			panic(fmt.Errorf("%s: only a single value or a list can be set to null", base))

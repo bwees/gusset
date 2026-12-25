@@ -35,9 +35,17 @@ func (p *Problem) with(format string, args ...any) *Problem {
 	return &c
 }
 
-// isForTheLog is true for an error whose reason the client does not get.
-func (p *Problem) isForTheLog() bool {
-	return p.Status == http.StatusInternalServerError || p.Code == errTimeout.Code
+// log writes err if it has text that the client does not get.
+func (p *Problem) log(ctx context.Context, message string, err error, attrs ...any) {
+	level := slog.LevelError
+	if p.Status != http.StatusInternalServerError && p.Code != errTimeout.Code {
+		expected, ok := errors.AsType[*apperr.Error](err)
+		if !ok || err.Error() == expected.Error() {
+			return
+		}
+		level = slog.LevelInfo // the application expects this error
+	}
+	slog.Log(ctx, level, message, append(attrs, "error", err)...)
 }
 
 var (
@@ -63,8 +71,8 @@ var statusByKind = map[apperr.Kind]int{
 }
 
 // ProblemOf turns err into the error for a client, and hides an error that is not for it. It is for an http.Handler in
-// Router.Handle that writes errors in its own form. Write a hidden error to the log yourself, because the result has only the
-// status 500. WriteError does both, in the usual form.
+// Router.Handle that writes errors in its own form. Write err to the log yourself, because the result does not have its hidden
+// text. WriteError does both, in the usual form.
 func ProblemOf(ctx context.Context, err error) Problem {
 	p := *errInternal
 	if expected, ok := errors.AsType[*apperr.Error](err); ok && statusByKind[expected.Kind] != 0 {
@@ -87,15 +95,13 @@ func ProblemOf(ctx context.Context, err error) Problem {
 // WriteError writes err as a route does. It is for an http.Handler in Router.Handle.
 func WriteError(w http.ResponseWriter, r *http.Request, err error) { fail(w, r, err) }
 
-// fail writes err. An error that is not for the client goes only to the log.
+// fail writes err. Text that is not for the client goes only to the log.
 func fail(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(r.Context().Err(), context.Canceled) && errors.Is(err, context.Canceled) {
 		return // the client went away
 	}
 	p := ProblemOf(r.Context(), err)
-	if p.isForTheLog() {
-		slog.ErrorContext(r.Context(), "request failed", "method", r.Method, routeAttr(r), "error", err)
-	}
+	p.log(r.Context(), "request failed", err, "method", r.Method, routeAttr(r))
 	if expected, ok := errors.AsType[*apperr.Error](err); ok && expected.RetryAfter > 0 {
 		w.Header().Set(retryAfterHeader, strconv.Itoa(int(math.Ceil(expected.RetryAfter.Seconds()))))
 	}

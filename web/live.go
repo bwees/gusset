@@ -79,6 +79,7 @@ type Live struct {
 	join, leave socketio.Hook
 	messages    map[string]func(ctx context.Context, conn *socketio.Connection, data []byte) (any, error)
 	sends       map[reflect.Type][]func(event any) (name string, data any)
+	names       []string // of sends
 	used        bool
 
 	sockets *socketio.Server // after check
@@ -205,6 +206,7 @@ func (l *Live) Send[E, D any](message func(E) ([]Room, D), options ...LiveOption
 		l.fail("two live events have the name %q. Give one a Name in web.LiveOptions", name)
 	}
 	l.events[name] = reflect.TypeFor[D]()
+	l.names = append(l.names, name)
 	l.sends[t] = append(l.sends[t], func(event any) (string, any) { _, data := message(event.(E)); return name, data })
 	l.handle(func(ctx context.Context, e E) error {
 		rooms, data := message(e)
@@ -281,9 +283,7 @@ func (l *Live) receive(ctx context.Context, conn *socketio.Connection, name stri
 		return []any{nil, out}
 	}
 	p := ProblemOf(ctx, err)
-	if p.isForTheLog() {
-		slog.ErrorContext(ctx, "live event of a client failed", "event", name, "error", err)
-	}
+	p.log(ctx, "live event of a client failed", err, "event", name)
 	return []any{p}
 }
 
@@ -323,6 +323,7 @@ func (l *Live) signIn(r *http.Request) (user any, rooms []string, err error) {
 	})
 	if _, ok := errors.AsType[*apperr.Error](err); ok {
 		p := ProblemOf(r.Context(), err)
+		p.log(r.Context(), "live sign-in failed", err, routeAttr(r))
 		return nil, nil, &socketio.Refusal{Message: p.Detail, Data: p}
 	}
 	return user, rooms, err

@@ -147,6 +147,9 @@ func (s *Shape) addWithTag(f reflect.StructField, doc *schema.Document) error {
 	case at < 0 && jsonName == "":
 		return fmt.Errorf("%s has no source: add a json, path, query, header or cookie tag, or register %s in RegisterInputs", name, f.Type)
 	}
+	if err := schema.FindOtherRule(s.t, f); err != nil {
+		return err
+	}
 	v := field{index: f.Index, name: jsonName, fallback: f.Tag.Get(defaultTag), value: doc.Field(f, s.name)}
 	if f.Type.Kind() == reflect.Pointer && strings.Contains(options, omit) {
 		v.value = v.value.NotNull() // nil already means that the client did not send it

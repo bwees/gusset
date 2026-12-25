@@ -1,11 +1,14 @@
 package jobs_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -181,6 +184,31 @@ func TestTheStopWaitsForAHandler(t *testing.T) {
 		t.Errorf("after the stop: %v", r.lines)
 	}
 	send(t, q, slow{}) // nothing starts any more
+}
+
+func TestTheLogHasTheJobsThatAStopLoses(t *testing.T) {
+	var logs bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	defer slog.SetDefault(before)
+	r := &record{}
+	fail := func(context.Context, []byte) error { r.add("failed"); return errors.New("no") }
+	q := start(t, func(h *jobs.Handlers) {
+		h.AddJob(reflect.TypeFor[slow](), jobs.Options{}, fail)
+		h.AddJob(reflect.TypeFor[quick](), jobs.Options{}, func(context.Context, []byte) error { r.add("done"); return nil })
+		h.AddEvery(time.Hour, func(ctx context.Context) error { return fail(ctx, nil) }, jobs.Options{Name: "schedule"})
+	})
+	send(t, q, slow{}, quick{})
+	if err := q.Send(t.Context(), reflect.TypeFor[slow](), []any{slow{}}, jobs.InsertOptions{Delay: time.Hour}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "each handler ran", func() bool { return r.count("failed") == 2 && r.count("done") == 1 })
+	if err := q.Engine.Stop(t.Context()); err != nil {
+		t.Error(err)
+	}
+	if want := `level=WARN msg="the stop lost jobs in memory. Add river.Module to keep them" jobs=map[jobs_test.slow:2]`; !strings.Contains(logs.String(), want) {
+		t.Errorf("no line %s in\n%s", want, &logs)
+	}
 }
 
 func (r *record) task(ctx context.Context) error {

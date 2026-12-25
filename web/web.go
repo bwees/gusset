@@ -186,6 +186,17 @@ func (s *server) Start(ctx context.Context) error {
 // URL is where the test kit finds the running server.
 func (s *server) URL() string { return "http://" + s.address }
 
+// LiveEvents has the names that the endpoint of this request sends. The test kit finds a wrong name with it.
+func (s *server) LiveEvents(r *http.Request) []string {
+	found, _ := s.router.mux.Handler(r)
+	if plain, ok := found.(*plainHandler); ok {
+		if l, ok := plain.handler.(*Live); ok {
+			return l.names
+		}
+	}
+	return nil
+}
+
 func (s *server) Stop(ctx context.Context) error {
 	s.ready.Store(false)
 	time.Sleep(s.info.StopDelay)
