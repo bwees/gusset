@@ -168,7 +168,7 @@ func (l *Live) On[In, Out any](name string, fn func(ctx context.Context, c *Conn
 		r.Header.Set("Content-Type", input.JSON)
 		r.Body = io.NopCloser(bytes.NewReader(data))
 		var in In
-		if err := shape.Read(nil, r, conn.User, defaultMaxBody, &in); err != nil {
+		if err := shape.Read(nil, r, conn.User, defaultMaxBody, 0, &in); err != nil {
 			return nil, err
 		}
 		return fn(ctx, &Connection{l, conn}, in)

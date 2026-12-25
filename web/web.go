@@ -36,6 +36,8 @@ const (
 
 	headerTimeout = 10 * time.Second
 	idleTimeout   = 2 * time.Minute
+	readTimeout   = 30 * time.Second
+	writeTimeout  = 30 * time.Second
 	stopTimeout   = 20 * time.Second
 	healthTimeout = 5 * time.Second
 )
@@ -46,6 +48,12 @@ type Config struct {
 	Address string `env:"ADDRESS"`
 	// Port is the default of the variable PORT. Set it in your code. Without it, the default is 8080.
 	Port uint16 `env:"-"`
+	// ReadTimeout is the time to read a JSON body, and how long another body can stop. An upload has its own limit. The default
+	// is 30 s.
+	ReadTimeout time.Duration `env:"READ_TIMEOUT"`
+	// WriteTimeout is the time in which a client must read each 64 KB of its response. The default is 30 s. A long download has
+	// no other limit.
+	WriteTimeout time.Duration `env:"WRITE_TIMEOUT"`
 	// Origins are other sites whose pages can use this API with the cookies of the user, such as https://app.example.com.
 	// "*" is all sites. Their pages cannot use fetch with a cookie.
 	Origins []string `env:"ORIGINS"`
@@ -85,13 +93,14 @@ type server struct {
 
 func newServer(c Config, clk *clock.Clock, info process.Info, bus *events.Bus, counts *rooms.Rooms, m *metrics.Metrics) *server {
 	c.Address = cmp.Or(info.WebAddress, c.Address, fmt.Sprintf(":%d", cmp.Or(info.Port, process.PortOr(c.Port))))
+	c.ReadTimeout, c.WriteTimeout = cmp.Or(c.ReadTimeout, readTimeout), cmp.Or(c.WriteTimeout, writeTimeout)
 	document := schema.NewDocument(info.Name, process.Version())
 	inputs := newInputs(document)
 	live := &endpoints{bus: bus, counts: counts, events: map[string]reflect.Type{}}
 	s := &server{
 		config: c, info: info, metrics: m, document: document,
 		inputs: inputs, middleware: &Middleware{}, live: live,
-		router: &Router{document: document, inputs: inputs, live: live, clock: clk, mux: http.NewServeMux(), operations: map[string]string{}, uploads: map[string]uploads.Route{}},
+		router: &Router{document: document, inputs: inputs, live: live, clock: clk, readTimeout: c.ReadTimeout, mux: http.NewServeMux(), operations: map[string]string{}, uploads: map[string]uploads.Route{}},
 	}
 	m.WatchLive(func() int { return counts.Connections(string(Everyone)) })
 	return s
@@ -115,6 +124,9 @@ func (s *server) Methods() []app.Method {
 }
 
 func (s *server) Check() error {
+	if s.config.ReadTimeout < 0 || s.config.WriteTimeout < 0 {
+		return errors.New("WEB_READ_TIMEOUT and WEB_WRITE_TIMEOUT must be more than 0")
+	}
 	protected, err := s.otherOrigins(s.middleware.wrap(http.HandlerFunc(s.serve)))
 	if err := errors.Join(append(append(s.inputs.errs, s.router.errs...), err, s.router.bindUploads(), s.live.check(s.config.Live, s.info.Only))...); err != nil {
 		return err
@@ -156,16 +168,16 @@ func (s *server) Start(ctx context.Context) error {
 		}
 	}
 	s.live.start()
-	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", s.config.Address)
+	tcp, err := new(net.ListenConfig).Listen(ctx, "tcp", s.config.Address)
 	if err != nil {
 		return errors.Join(err, s.live.stop(ctx))
 	}
 	go func() {
-		if err := s.http.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
+		if err := s.http.Serve(&listener{tcp.(*net.TCPListener), s.config.ReadTimeout, s.config.WriteTimeout}); !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("the web server stopped", "error", err)
 		}
 	}()
-	s.address = listener.Addr().String()
+	s.address = tcp.Addr().String()
 	s.ready.Store(true)
 	slog.InfoContext(ctx, "web server", "address", s.address)
 	return nil

@@ -25,18 +25,19 @@ const (
 
 // Router connects methods of the application to paths. A component gets it in RegisterRoutes.
 type Router struct {
-	document   *schema.Document
-	inputs     *Inputs
-	live       *endpoints
-	clock      *clock.Clock
-	mux        *http.ServeMux
-	files      fs.FS             // of the web application
-	webApp     *webApp           // after the start of the server
-	tag        string            // of the component that registers now
-	operations map[string]string // the route of each operation ID
-	errs       []error
-	uploads    map[string]uploads.Route // by address
-	engine     uploads.Engine
+	document    *schema.Document
+	inputs      *Inputs
+	live        *endpoints
+	clock       *clock.Clock
+	readTimeout time.Duration
+	mux         *http.ServeMux
+	files       fs.FS             // of the web application
+	webApp      *webApp           // after the start of the server
+	tag         string            // of the component that registers now
+	operations  map[string]string // the route of each operation ID
+	errs        []error
+	uploads     map[string]uploads.Route // by address
+	engine      uploads.Engine
 }
 
 // Route has the options of one route. Only Access is necessary.
@@ -189,7 +190,7 @@ func (r *Router) tryAdd(method, path string, status int, e endpoint, route Route
 	shape.Describe(&o)
 	r.document.Add(o)
 	r.mux.Handle(method+" "+address, &routeHandler{
-		pattern: address, route: route, endpoint: e, shape: shape, statuses: statuses, inputs: r.inputs, limiter: newLimiter(route.RateLimit, r.clock),
+		pattern: address, route: route, endpoint: e, shape: shape, statuses: statuses, inputs: r.inputs, limiter: newLimiter(route.RateLimit, r.clock), readTimeout: r.readTimeout,
 	})
 	return nil
 }
@@ -248,13 +249,14 @@ func lowerFirst(s string) string { return strings.ToLower(s[:1]) + s[1:] }
 
 // routeHandler does the steps of one request: rate limit, user, permission, input, handler, output.
 type routeHandler struct {
-	pattern  string
-	route    Route
-	endpoint endpoint
-	shape    *input.Shape
-	statuses []int
-	inputs   *Inputs
-	limiter  limiter
+	pattern     string
+	route       Route
+	endpoint    endpoint
+	shape       *input.Shape
+	statuses    []int
+	inputs      *Inputs
+	limiter     limiter
+	readTimeout time.Duration
 }
 
 func (h *routeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -319,7 +321,7 @@ func (h *routeHandler) serve(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	out, err := h.endpoint.call(r, func(target any) error { return h.shape.Read(w, r, user, h.route.MaxBody, target) })
+	out, err := h.endpoint.call(r, func(target any) error { return h.shape.Read(w, r, user, h.route.MaxBody, h.readTimeout, target) })
 	if err != nil {
 		return err
 	}

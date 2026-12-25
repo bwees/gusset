@@ -83,7 +83,11 @@ func (r *recorder) FlushError() error { return http.NewResponseController(r.Resp
 
 func (r *recorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	r.status = http.StatusSwitchingProtocols
-	return http.NewResponseController(r.ResponseWriter).Hijack()
+	conn, buffered, err := http.NewResponseController(r.ResponseWriter).Hijack()
+	if c, ok := conn.(*connection); ok {
+		c.release()
+	}
+	return conn, buffered, err
 }
 
 func (r *recorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
