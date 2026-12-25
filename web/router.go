@@ -183,7 +183,7 @@ func (r *Router) tryAdd(method, path string, status int, e endpoint, route Route
 	}
 	o := schema.Operation{
 		Method: method, Path: documented.Replace(address), ID: id, Tag: r.tag, Summary: route.Summary, Deprecated: route.Deprecated,
-		Output: body.json, Download: body.content, Statuses: statuses, Problem: reflect.TypeFor[Problem](),
+		Output: body.json, Content: body.content, Statuses: statuses, Problem: reflect.TypeFor[Problem](),
 		Security: r.inputs.securityOf(route.Access, shape.Resolved), Permission: route.Access.permission,
 	}
 	shape.Describe(&o)

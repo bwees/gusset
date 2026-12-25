@@ -89,12 +89,14 @@ In an input, `omitempty` has the same effect as `omitzero`.
 | `gusset.None` | 204, no body |
 | `web.File` | The content, with support for `Range` |
 | `web.Stream` | Content that a function writes |
+| `web.Lines[T]` | JSON lines (`application/jsonl`), with one `T` in each line |
 | `web.Response[T]` | `T`, with headers, cookies or a status |
 
 | Type | Fields |
 |---|---|
 | `web.File` | `Name string`, `Type string`, `Modified time.Time`, `Content io.ReadSeekCloser`, `Download bool` |
 | `web.Stream` | `Name string`, `Size int64`, `Write func(w io.Writer) error` |
+| `web.Lines[T]` | `Write func(add func(line T) error) error` |
 | `web.Response[T]` | `Body T`, `Header http.Header`, `Cookies []*http.Cookie`, `Status int` |
 | `web.Client`, only in an input | `Address string`, `UserAgent string`, `Secure bool` |
 
@@ -157,7 +159,7 @@ The result of the sign-in function decides the response:
 | `ETag`, from the time and the size | A `web.File` with `Modified` |
 | `X-Accel-Buffering: no`, so that nginx does not first write the content to its disk | `web.Stream` |
 
-If the client accepts gzip, gusset compresses JSON of 1 KB or more.
+If the client accepts gzip, gusset compresses JSON and JSON lines of 1 KB or more.
 
 ## Environment variables
 
@@ -186,6 +188,7 @@ Two fields have no variable. Set them in your code, before you call `web.Module(
 | `x-permission: project.read` | `web.Needs` |
 | Description of a field | The tag `doc:"..."` |
 | Summary, deprecated | `Summary` and `Deprecated` in `web.Route` |
+| A schema with `oneOf`, and the reference `x-union-type` to the type of its map key | The method [`Variants`](../guide/output.md#select-the-type-of-the-data) |
 | Schema `LiveEvents`, with the reference `x-live-events` | One property for each [live event](../guide/live-events.md#use-the-types) |
 
 ## Startup errors
@@ -212,6 +215,10 @@ Each message about a route starts with its method and path, such as `GET /projec
 | A wrong origin | `the origin "app.example.com" must be a scheme and a host, such as https://app.example.com, or there is only *` |
 | Two routes with one operation ID | `GET /projects has the same operation ID "projectList". Set ID in web.Route` |
 | A function without a name | `the handler has no name. Set ID in web.Route, or use a method` |
+| `Variants` without a field for the type or the data, or with two of them | `services.Change has the method Variants, so it needs exactly one field with a json tag and the type any or jsontext.Value` |
+| `Variants` without an entry | `services.Change.Variants is empty` |
+| `Variants` on the input itself | `services.Change has the method Variants, so it must be a field of the input, and not the input` |
+| A key in `Variants` that cannot be a schema name | `services.Change: the variant "a project" must have only letters, digits, dots, hyphens and underscores` |
 | Two types with one schema name | `two types have the schema name Task: schema.Task and events.Task. Rename one` |
 | `web.Needs` without `Can` | `web.Needs asks services.CurrentUser, and it has no method Can(permission string) bool` |
 | Two sign-in functions | `SignIn is called for services.CurrentUser and for services.Guest. Remove one` |

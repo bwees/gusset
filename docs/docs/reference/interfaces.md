@@ -100,7 +100,8 @@ The options at the end of a call are optional. [Background work](background-work
 | The input of a command | The tag [`arg` or `flag`](variables-and-commands.md#input-of-a-command) on each field | Required to get the value |
 | The configuration | The tag [`env`](variables-and-commands.md#tags-of-the-configuration) on each field | Required to get the value |
 | The configuration, or a struct in it | `Validate() error` | For a rule about more than one field |
-| A string type with fixed values, such as `Role` | `Values() []Role` | gusset then refuses each other value, in an input and in the configuration |
+| A string or integer type with fixed values, such as `Role` | `Values() []Role` | gusset then refuses each other value, in an input and in the configuration |
+| A struct with a field that selects the type of its data | `Variants() map[ChangeType]any` | For a [union](../guide/output.md#select-the-type-of-the-data) in the OpenAPI document |
 | A type in a path, a query or a header | `UnmarshalText(text []byte) error` | If it is not text, a number or a bool |
 | A repository | The [five methods](../guide/sessions.md#write-the-queries) of `session.Store` | Required for `session.Module` |
 | The struct of the sessions | The embedded `session.Fields` | Required for `session.Module`. Without it, the compiler refuses the struct. |

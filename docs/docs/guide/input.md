@@ -96,7 +96,7 @@ gusset checks the tags only for a request. If your Go code calls the service dir
 
 ## Permit only fixed values
 
-Go has no enum type. Add the method `Values` to a string type:
+Go has no enum type. Add the method `Values` to a string or an integer type:
 
 ```go title="schema/schema.go"
 type Role string

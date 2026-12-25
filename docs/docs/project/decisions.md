@@ -68,6 +68,9 @@ Pages: [Routes](../guide/routes.md), [Input](../guide/input.md), [Output](../gui
 - gusset checks the user and the permission before it reads the body.
 - An unknown JSON field is an error (422). A wrong name in a `PATCH` thus never looks like a success.
 - `POST` answers 201, and a handler without output answers 204.
+- The field that selects the type of the data is a union in the document. gusset does not check a union in an input, because an old server must accept a newer client.
+- There is no function to register your own schema. `Values` and `Variants` are methods of the type, so the type and its schema cannot differ.
+- gusset sends JSON lines after the last line is ready. An error is thus never in the middle of the content.
 - A file upload is the raw body of the request, not a form. gusset gives it to the handler as a stream.
 - A large file comes [in parts](../guide/uploads.md), with the protocol `tus` 1.0. It is stable since 2016, and has maintained clients. The new draft of the IETF still changes, and no maintained Go library has its last version. gusset can add it later on the same route. *You decided this.*
 - `tusd` receives the bytes. gusset keeps the locks in memory, calls `Save` before the last response, and removes old uploads.

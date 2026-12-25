@@ -66,6 +66,7 @@ Tested:
 - The public host from a trusted proxy, and one warning for a proxy that is not in the list.
 - `HEAD` for a stream, the status of a `web.File`, and `gzip;q=0`.
 - The access rule in the OpenAPI document.
+- A union in JSON lines: a known type, an unknown type, the document, and an error after the first line. Fixed values of an integer type.
 - A normal `http.Handler`: the access rule, the rate limit, the body limit, a WebSocket and a flush.
 - An error in the middle of a `web.Stream`, and a `Size` that is too small or too large.
 - A route with `Root`: the content policy, the `ETag`, a continued download of a changed file, the errors and the document.

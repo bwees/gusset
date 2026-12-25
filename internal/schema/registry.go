@@ -47,11 +47,17 @@ func (r *registry) Schema(t reflect.Type, allowRef bool, hint string) *huma.Sche
 	}
 	if values := FixedValues(base); values != nil {
 		enum := &huma.Schema{Type: huma.TypeString, Enum: values, Nullable: pointer}
+		if base.Kind() != reflect.String {
+			enum.Type = huma.TypeInteger
+		}
 		enum.PrecomputeMessages()
 		if pointer {
 			return enum
 		}
 		return r.name(base, hint, func() *huma.Schema { return enum })
+	}
+	if t.Kind() == reflect.Slice && FixedValues(t.Elem()) != nil { // Huma describes a list of a uint8 type as base64
+		return &huma.Schema{Type: huma.TypeArray, Items: r.Schema(t.Elem(), true, hint)}
 	}
 	if isID(base) {
 		return &huma.Schema{Type: huma.TypeString, Format: "uuid", Nullable: pointer}
@@ -59,7 +65,12 @@ func (r *registry) Schema(t reflect.Type, allowRef bool, hint string) *huma.Sche
 	if base.Kind() != reflect.Struct || base == reflect.TypeFor[time.Time]() || reflect.PointerTo(base).Implements(reflect.TypeFor[encoding.TextUnmarshaler]()) {
 		return huma.SchemaFromType(r, t)
 	}
-	ref := r.name(base, hint, func() *huma.Schema { return huma.SchemaFromType(r, base) })
+	ref := r.name(base, hint, func() *huma.Schema {
+		if key, payloads := variants(base); key != nil {
+			return r.union(base, key, payloads)
+		}
+		return huma.SchemaFromType(r, base)
+	})
 	if allowRef {
 		return ref
 	}
@@ -72,6 +83,10 @@ func (r *registry) name(t reflect.Type, hint string, build func() *huma.Schema) 
 	if t.Name() == "" { // nobody can rename it
 		name = r.free(name, t)
 	}
+	return r.store(name, t, build)
+}
+
+func (r *registry) store(name string, t reflect.Type, build func() *huma.Schema) *huma.Schema {
 	if other, ok := r.types[name]; ok && other != t {
 		panic(fmt.Errorf("two types have the schema name %s: %s and %s. Rename one", name, other, t))
 	} else if !ok {
@@ -100,10 +115,10 @@ func (r *registry) MarshalYAML() (any, error)             { return r.schemas, ni
 // Huma writes the document with the first version of the JSON package.
 func (r *registry) MarshalJSON() ([]byte, error) { return stdjson.Marshal(r.schemas) }
 
-// FixedValues calls the method Values of a string type, such as func (Role) Values() []Role. It returns nil for each other
-// type.
+// FixedValues calls the method Values of a string or integer type, such as func (Role) Values() []Role. It returns nil for each
+// other type.
 func FixedValues(t reflect.Type) []any {
-	if t.Kind() != reflect.String {
+	if zero := reflect.Zero(t); t.Kind() != reflect.String && !zero.CanInt() && !zero.CanUint() {
 		return nil
 	}
 	m, ok := t.MethodByName("Values")
@@ -112,8 +127,15 @@ func FixedValues(t reflect.Type) []any {
 	}
 	list := m.Func.Call([]reflect.Value{reflect.Zero(t)})[0]
 	out := make([]any, 0, list.Len())
-	for i := range list.Len() {
-		out = append(out, list.Index(i).String())
+	for _, value := range list.Seq2() {
+		switch {
+		case value.CanInt():
+			out = append(out, value.Int())
+		case value.CanUint():
+			out = append(out, value.Uint())
+		default:
+			out = append(out, value.String())
+		}
 	}
 	return out
 }

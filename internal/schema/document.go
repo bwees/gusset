@@ -80,9 +80,10 @@ type Operation struct {
 	Properties []Property
 	// Upload has the content types of a raw body.
 	Upload []string
-	// Output is nil for an answer without a body. Download is an answer with a file.
-	Output   reflect.Type
-	Download string
+	// Output is nil for an answer without a body, and for a file. For JSON lines, it is the type of one line.
+	Output reflect.Type
+	// Content is the content type of the answer.
+	Content  string
 	Statuses []int
 	// Problem is the type of each error.
 	Problem    reflect.Type
@@ -139,10 +140,10 @@ func (d *Document) body(o Operation) *huma.RequestBody {
 func (d *Document) answer(o Operation, status int) *huma.Response {
 	r := &huma.Response{Description: http.StatusText(status)}
 	switch {
-	case o.Download != "":
-		r.Content = map[string]*huma.MediaType{o.Download: {Schema: binary()}}
 	case o.Output != nil:
-		r.Content = map[string]*huma.MediaType{jsonContent: {Schema: d.registry.Schema(o.Output, true, o.ID+"Response")}}
+		r.Content = map[string]*huma.MediaType{o.Content: {Schema: d.registry.Schema(o.Output, true, o.ID+"Response")}}
+	case o.Content != "":
+		r.Content = map[string]*huma.MediaType{o.Content: {Schema: binary()}}
 	}
 	return r
 }

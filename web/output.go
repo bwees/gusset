@@ -22,6 +22,7 @@ import (
 
 const (
 	unknownContent = "application/octet-stream"
+	linesContent   = "application/jsonl"
 	gzipMin        = 1 << 10
 	privateContent = "private, no-cache"
 )
@@ -64,6 +65,30 @@ type Stream struct {
 	Write func(w io.Writer) error
 }
 
+// Lines is an output of JSON lines: one T in each line. gusset sends them after Write returns, so an error becomes a normal
+// error, and a slow client does not hold a transaction.
+type Lines[T any] struct {
+	Write func(add func(line T) error) error
+}
+
+type lines interface {
+	content() ([]byte, error)
+	line() reflect.Type
+}
+
+func (l Lines[T]) content() ([]byte, error) {
+	var all bytes.Buffer
+	err := l.Write(func(line T) error {
+		if err := json.MarshalWrite(&all, line); err != nil {
+			return err
+		}
+		return all.WriteByte('\n')
+	})
+	return all.Bytes(), err
+}
+
+func (Lines[T]) line() reflect.Type { return reflect.TypeFor[T]() }
+
 // Bytes is content from memory.
 func Bytes[T string | []byte](content T) io.ReadSeekCloser {
 	return nopCloser{bytes.NewReader([]byte(content))}
@@ -85,8 +110,8 @@ const (
 // body is what an output type sends.
 type body struct {
 	kind    bodyKind
-	json    reflect.Type // of a jsonBody
-	content string       // the content type of a file
+	json    reflect.Type // of a jsonBody, or of one line
+	content string
 }
 
 func bodyOf(out reflect.Type) body {
@@ -101,15 +126,18 @@ func bodyOf(out reflect.Type) body {
 	case reflect.TypeFor[Stream]():
 		return body{kind: streamBody, content: unknownContent}
 	}
-	return body{kind: jsonBody, json: out}
+	if l, ok := reflect.Zero(out).Interface().(lines); ok {
+		return body{kind: jsonBody, json: l.line(), content: linesContent}
+	}
+	return body{kind: jsonBody, json: out, content: input.JSON}
 }
 
 // send writes the output of a handler. statuses are the ones in the OpenAPI document, and the first is the default.
 func send(w http.ResponseWriter, r *http.Request, statuses []int, out any) error {
 	status := statuses[0]
 	var extra http.Header
+	var cookies []*http.Cookie
 	if full, ok := out.(response); ok {
-		var cookies []*http.Cookie
 		var selected int
 		out, extra, cookies, selected = full.parts()
 		if selected != 0 && !slices.Contains(statuses, selected) {
@@ -117,9 +145,13 @@ func send(w http.ResponseWriter, r *http.Request, statuses []int, out any) error
 		} else if selected != 0 {
 			status = selected
 		}
-		for _, cookie := range cookies {
-			setCookie(w, r, cookie)
-		}
+	}
+	kind, content, err := text(out)
+	if err != nil {
+		return err
+	}
+	for _, cookie := range cookies {
+		setCookie(w, r, cookie)
 	}
 	switch v := out.(type) {
 	case gusset.None:
@@ -130,9 +162,22 @@ func send(w http.ResponseWriter, r *http.Request, statuses []int, out any) error
 		return sendFile(w, r, status, v, extra)
 	case Stream:
 		return sendStream(w, r, status, v, extra)
-	default:
-		return sendJSON(w, r, status, v, extra)
 	}
+	sendText(w, r, status, kind, content, extra)
+	return nil
+}
+
+// text is the complete content of JSON and JSON lines, and nothing for the other outputs.
+func text(out any) (kind string, content []byte, err error) {
+	switch v := out.(type) {
+	case gusset.None, File, Stream:
+		return "", nil, nil
+	case lines:
+		content, err = v.content()
+		return linesContent, content, err
+	}
+	content, err = json.Marshal(out)
+	return input.JSON, content, err
 }
 
 func setHeaders(w http.ResponseWriter, extra http.Header) {
@@ -211,13 +256,9 @@ func (c *counter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-func sendJSON(w http.ResponseWriter, r *http.Request, status int, out any, extra http.Header) error {
-	content, err := json.Marshal(out)
-	if err != nil {
-		return err
-	}
+func sendText(w http.ResponseWriter, r *http.Request, status int, kind string, content []byte, extra http.Header) {
 	header := w.Header()
-	header.Set("Content-Type", input.JSON)
+	header.Set("Content-Type", kind)
 	if len(content) >= gzipMin {
 		header.Add("Vary", "Accept-Encoding")
 		if accepted(r.Header.Values("Accept-Encoding"), "gzip") != "" {
@@ -228,7 +269,6 @@ func sendJSON(w http.ResponseWriter, r *http.Request, status int, out any, extra
 	setHeaders(w, extra)
 	w.WriteHeader(status)
 	_, _ = w.Write(content)
-	return nil
 }
 
 func compress(content []byte) []byte {
