@@ -205,7 +205,7 @@ func parse(text string, into reflect.Value) error {
 		into.Set(reflect.New(into.Type().Elem()))
 		into = into.Elem()
 	}
-	if u, ok := into.Addr().Interface().(encoding.TextUnmarshaler); ok {
+	if u, ok := reflect.TypeAssert[encoding.TextUnmarshaler](into.Addr()); ok {
 		return u.UnmarshalText([]byte(text))
 	}
 	if into.Kind() == reflect.String {

@@ -23,8 +23,10 @@ import (
 	_ "github.com/ncruces/go-sqlite3/driver"
 )
 
-type userCreated struct{ Name string }
-type quotaChanged struct{ Name string }
+type (
+	userCreated  struct{ Name string }
+	quotaChanged struct{ Name string }
+)
 
 type users struct {
 	db     *sql.DB

@@ -20,7 +20,11 @@ run = [
 
 [tasks.lint]
 description = "Check the format and the code"
-run = ["test -z \"$(gofmt -l $(git ls-files '*.go'))\"", "go vet ./...", "golangci-lint run"]
+run = "golangci-lint run"
+
+[tasks.format]
+description = "Format the code"
+run = "golangci-lint fmt"
 
 [tasks.docs]
 description = "Start the documentation site on port 3005"

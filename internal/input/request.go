@@ -71,7 +71,7 @@ func NewRequest(ctx context.Context, method, path string, input any) (*http.Requ
 }
 
 func text(v reflect.Value) string {
-	if m, ok := v.Interface().(encoding.TextMarshaler); ok {
+	if m, ok := reflect.TypeAssert[encoding.TextMarshaler](v); ok {
 		if b, err := m.MarshalText(); err == nil {
 			return string(b)
 		}

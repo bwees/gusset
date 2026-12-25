@@ -156,11 +156,11 @@ With separate web and background processes, add [`broadcast.Postgres()`](process
 Give each test its own folder, and send the requests of the client:
 
 ```go source="uploads_test.go"
-begin := httptest.NewRequest("POST", "/api/tasks/7/files?name=plan.txt", nil)
+begin := httptest.NewRequest(http.MethodPost, "/api/tasks/7/files?name=plan.txt", nil)
 begin.Header.Set("Upload-Length", "8")
 address := ann.Send(begin).Header().Get("Location")
 
-part := httptest.NewRequest("PATCH", address, strings.NewReader("the plan"))
+part := httptest.NewRequest(http.MethodPatch, address, strings.NewReader("the plan"))
 part.Header.Set("Upload-Offset", "0")
 part.Header.Set("Content-Type", "application/offset+octet-stream")
 ```

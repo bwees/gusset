@@ -115,7 +115,7 @@ type body struct {
 }
 
 func bodyOf(out reflect.Type) body {
-	if r, ok := reflect.Zero(out).Interface().(response); ok {
+	if r, ok := reflect.TypeAssert[response](reflect.Zero(out)); ok {
 		out = r.body()
 	}
 	switch out {
@@ -126,7 +126,7 @@ func bodyOf(out reflect.Type) body {
 	case reflect.TypeFor[Stream]():
 		return body{kind: streamBody, content: unknownContent}
 	}
-	if l, ok := reflect.Zero(out).Interface().(lines); ok {
+	if l, ok := reflect.TypeAssert[lines](reflect.Zero(out)); ok {
 		return body{kind: jsonBody, json: l.line(), content: linesContent}
 	}
 	return body{kind: jsonBody, json: out, content: input.JSON}

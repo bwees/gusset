@@ -45,14 +45,18 @@ type (
 	}
 )
 
-type mailer interface{ Send(title string) error }
-type mailClient struct{ host string }
+type (
+	mailer     interface{ Send(title string) error }
+	mailClient struct{ host string }
+)
 
 func (mailClient) Send(string) error { return errors.New("the test sent a real mail") }
 
-type storage interface{ Save(name string) }
-type disk struct{}
-type cloud struct{}
+type (
+	storage interface{ Save(name string) }
+	disk    struct{}
+	cloud   struct{}
+)
 
 func (disk) Save(string)  { panic("real disk") }
 func (cloud) Save(string) { panic("real cloud") }

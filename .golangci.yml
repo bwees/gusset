@@ -3,19 +3,28 @@ linters:
   default: none
   enable:
     - bodyclose
+    - durationcheck
     - errcheck
     - errorlint
+    - fatcontext
+    - gocritic
     - gosec
     - govet
     - ineffassign
+    - makezero
     - misspell
+    - modernize
     - nilerr
     - noctx
+    - predeclared
+    - rowserrcheck
     - sqlclosecheck
     - staticcheck
     - unconvert
     - unparam
     - unused
+    - usestdlibvars
+    - usetesting
     - wastedassign
   settings:
     errcheck:
@@ -28,6 +37,8 @@ linters:
         - (net/http.File).Close
     gosec:
       excludes: [G124, G202, G304, G404, G705] # each one was checked: cookies of the caller, constant SQL, files that the operator names
+    modernize:
+      disable: [stringsbuilder] # it makes a short text longer
     staticcheck:
       checks: ["all", "-ST1000", "-ST1005", "-ST1020", "-ST1021", "-ST1022", "-S1016"] # a message is a sentence for a person
   exclusions:
@@ -37,3 +48,7 @@ linters:
         linters: [bodyclose]
       - path: _test\.go
         linters: [bodyclose, errcheck, errorlint, gosec, noctx, unparam, sqlclosecheck]
+formatters:
+  enable:
+    - gofumpt
+    - goimports

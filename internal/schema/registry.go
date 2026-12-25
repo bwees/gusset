@@ -37,7 +37,7 @@ func (r *registry) Schema(t reflect.Type, allowRef bool, hint string) *huma.Sche
 	if pointer {
 		base = t.Elem()
 	}
-	if p, ok := reflect.Zero(base).Interface().(interface{ PatchedType() reflect.Type }); ok {
+	if p, ok := reflect.TypeAssert[interface{ PatchedType() reflect.Type }](reflect.Zero(base)); ok {
 		s := *r.Schema(p.PatchedType(), true, hint)
 		if s.Ref != "" {
 			panic(fmt.Errorf("%s: only a single value or a list can be set to null", base))
