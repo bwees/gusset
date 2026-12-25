@@ -47,7 +47,7 @@ type ProjectShared struct {
 
 `Publish` works like a call of each handler. The handlers run one after the other, in the same process, and `Publish` returns after the last one. The first error stops the other handlers, and `Publish` returns this error without a change. An [`apperr` error](errors.md) thus reaches the user with its status.
 
-If two steps have an order, put them in one handler. Do not use an order between handlers.
+If two steps have an order, put them in one handler. The `Event` handlers of one event have no fixed order. If one of them publishes a second event, a different handler can get the second event before the first one. For a history, use [`AnyEvent`](#record-each-event).
 
 gusset never stores an event, and a handler has no second attempt.
 
@@ -65,7 +65,7 @@ return gusset.None{}, gusset.Tx(ctx, s.db, func(ctx context.Context) error {
 })
 ```
 
-The database saves the member and the notification together, or neither of them. An error of a handler rolls back everything, also when the publisher ignores it. Without `gusset.Tx`, the writes before an error stay.
+The database saves the member and the notification together, or neither of them. An error of `Publish` rolls back everything, also when the publisher ignores it. Without `gusset.Tx`, the writes before an error stay.
 
 A handler can thus also refuse a change. This one refuses to delete a user who still owns a shared project:
 
@@ -77,6 +77,34 @@ func (s *ProjectService) userDeleted(_ context.Context, e UserDeleted) error {
 	return nil
 }
 ```
+
+## Record each event
+
+A history or an audit log needs all events, in their order. `AnyEvent` is the one handler for all types:
+
+```go source="events_test.go"
+func (s *HistoryService) RegisterHandlers(h *gusset.Handlers) { h.AnyEvent(s.record) }
+
+func (s *HistoryService) record(ctx context.Context, event any) error {
+	var text string
+	switch e := event.(type) {
+	case ProjectShared:
+		text = fmt.Sprintf("project %d is shared with user %d", e.ProjectID, e.UserID)
+	// ...
+	default:
+		return nil // also for HistoryAdded, which this method publishes
+	}
+	if err := s.log.Record(text); err != nil {
+		return err
+	}
+	return s.events.Publish(ctx, HistoryAdded{text})
+}
+```
+
+- It runs inside `Publish`, before the `Event` handlers of the event. An error stops the publisher, as for `Event`.
+- It gets the events in the order of the `Publish` calls, also when a handler publishes a second event. An application can have only one `AnyEvent` handler, because a second one breaks this order.
+- It also gets the events that gusset publishes: `gusset.GaveUp` and `session.Ended`.
+- It can publish an event, and then gets this event too. So save your row first, and return `nil` for your own event, or `Publish` returns the error of a [circle](#prevent-a-circle).
 
 ## Do slow work later
 
@@ -90,7 +118,7 @@ func (s *ProjectService) projectShared(ctx context.Context, e ProjectShared) err
 
 ## Clear a cache in each process
 
-With [many processes](processes.md), an `Event` handler runs only in the process that publishes. But each process has its own cache in memory. For this case, use `EventEverywhere`:
+With [many processes](processes.md), an `Event` or `AnyEvent` handler runs only in the process that publishes. But each process has its own cache in memory. For this case, use `EventEverywhere`:
 
 ```go source="events_test.go"
 h.EventEverywhere(s.settingsChanged) // clears the cache of this process

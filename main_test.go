@@ -44,11 +44,14 @@ type programConfig struct {
 func newProgram(c programConfig) gusset.App {
 	c.Web.Port = c.Port
 	return gusset.App{Only: c.Only, Modules: []gusset.Module{web.Module(c.Web), {Name: "program", Layers: gusset.Layers{
-		"all": {func(jobs *gusset.Jobs) *operator { return &operator{jobs} }},
+		"all": {func(jobs *gusset.Jobs, process *gusset.Process) *operator { return &operator{jobs, process} }},
 	}}}}
 }
 
-type operator struct{ jobs *gusset.Jobs }
+type operator struct {
+	jobs    *gusset.Jobs
+	process *gusset.Process
+}
 
 type greet struct {
 	Name  string `arg:"name"`
@@ -62,6 +65,7 @@ func (o *operator) OnStop(context.Context) error  { slog.Info("stopped"); return
 func (o *operator) RegisterRoutes(r *web.Router) {
 	r.Post("/work", o.send, web.Route{Access: web.Public()})
 	r.Get("/slow", o.slow, web.Route{Access: web.Public()})
+	r.Get("/stop", o.stop, web.Route{Access: web.Public()})
 }
 
 func (o *operator) RegisterHandlers(h *gusset.Handlers) { h.Job(o.work) }
@@ -89,6 +93,12 @@ func (o *operator) slow(context.Context, gusset.None) (string, error) {
 	slog.Info("slow request")
 	time.Sleep(300 * time.Millisecond)
 	return "done", nil
+}
+
+func (o *operator) stop(ctx context.Context, in gusset.None) (string, error) {
+	o.process.Stop()
+	o.process.Stop()
+	return o.slow(ctx, in)
 }
 
 func program(env []string, args ...string) *exec.Cmd {
@@ -270,5 +280,17 @@ func TestTheStopFinishesARequest(t *testing.T) {
 	s.until(t, `"msg":"stopped"`)
 	if err := s.Wait(); err != nil {
 		t.Errorf("exit after SIGINT: %v", err)
+	}
+}
+
+func TestTheApplicationStopsItself(t *testing.T) {
+	t.Parallel()
+	s := serve(t)
+	if status, body := get(t, s.address+"/api/stop"); status != http.StatusOK || body != `"done"` {
+		t.Errorf("the request that stops the application got %d %q", status, body)
+	}
+	s.until(t, "stopped")
+	if err := s.Wait(); err != nil {
+		t.Errorf("exit after Stop: %v", err)
 	}
 }

@@ -85,6 +85,24 @@ A shutdown does not count as an attempt. With `river.Module`, the work runs agai
 
 The clients of live events connect again after a random time of 0.5 to 1.5 seconds, so they do not come back in one moment.
 
+### Stop from your code
+
+A component can ask for `*gusset.Process` and call `Stop`, for example to restore a backup:
+
+```go source="process_test.go"
+func (s *BackupService) Restore(_ context.Context, in Restore) (gusset.None, error) {
+	if err := os.WriteFile(s.next, in.Backup, 0o600); err != nil {
+		return gusset.None{}, err
+	}
+	s.process.Stop()
+	return gusset.None{}, nil
+}
+```
+
+`Stop` starts the steps above and returns at once, so the handler can still send its response. A second call does nothing. After the last step, `gusset.Main` returns, and the database is closed. Your `main` can then replace the file and start the binary again with `syscall.Exec`. `gusset.Main` also returns after a signal, so look for the new file first.
+
+In a test, the application continues to run, and `a.StopRequested()` returns `true`.
+
 ## Next
 
 - [Behind a proxy](proxy.md): tell gusset the address of the proxy.

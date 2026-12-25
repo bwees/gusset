@@ -18,15 +18,16 @@ func (s *TaskService) RegisterHandlers(h *gusset.Handlers) {
 
 ## Handlers
 
-| Method of `gusset.Handlers`        | When the method of your service runs                               |
-| ---------------------------------- | ------------------------------------------------------------------ |
-| `Job(fn, options)`                 | One time for each job                                              |
-| `Event(fn)`                        | Inside `Publish`, in the process that publishes                    |
-| `EventEverywhere(fn)`              | In each process, after the commit                                  |
-| `Every(interval, fn, options)`     | At the start of a process, and then after each interval            |
-| `Schedule(times, fn, options)`     | At the times of the expression                                     |
-| `ScheduleFunc(times, fn, options)` | The same, but the expression can change while the application runs |
-| `Run(fn, options)`                 | All the time                                                       |
+| Method of `gusset.Handlers`        | When the method of your service runs                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------ |
+| `Job(fn, options)`                 | One time for each job                                                                      |
+| `Event(fn)`                        | Inside `Publish`, in the process that publishes                                            |
+| `AnyEvent(fn)`                     | Inside each `Publish`, [before the `Event` handlers](../guide/events.md#record-each-event) |
+| `EventEverywhere(fn)`              | In each process, after the commit                                                          |
+| `Every(interval, fn, options)`     | At the start of a process, and then after each interval                                    |
+| `Schedule(times, fn, options)`     | At the times of the expression                                                             |
+| `ScheduleFunc(times, fn, options)` | The same, but the expression can change while the application runs                         |
+| `Run(fn, options)`                 | All the time                                                                               |
 
 [Interfaces](interfaces.md#gussethandlers) has the signatures of these methods.
 
@@ -54,15 +55,15 @@ A long task that fails starts again after 1 s, then 2 s, and at most 1 minute.
 
 ## Methods to send work
 
-| Call                                  | What it does                                                                                       |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `events.Publish(ctx, event)`          | Calls the `Event` handlers, and sends the event to the `EventEverywhere` handlers after the commit |
-| `jobs.Enqueue(ctx, job, options)`     | Adds a job, in the transaction of `ctx`                                                            |
-| `jobs.EnqueueAll(ctx, jobs, options)` | Adds a list of jobs of one type with one statement                                                 |
-| `jobs.RunSchedule(ctx, name)`         | Starts a schedule now                                                                              |
-| `jobs.GaveUp(ctx)`                    | Returns at most 1,000 jobs that gave up, the newest first                                          |
-| `jobs.Retry(ctx, ids...)`             | Runs them again, with all their attempts                                                           |
-| `jobs.Forget(ctx, ids...)`            | Deletes them                                                                                       |
+| Call                                  | What it does                                                                                                                  |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `events.Publish(ctx, event)`          | Calls the `AnyEvent` handler and the `Event` handlers, and sends the event to the `EventEverywhere` handlers after the commit |
+| `jobs.Enqueue(ctx, job, options)`     | Adds a job, in the transaction of `ctx`                                                                                       |
+| `jobs.EnqueueAll(ctx, jobs, options)` | Adds a list of jobs of one type with one statement                                                                            |
+| `jobs.RunSchedule(ctx, name)`         | Starts a schedule now                                                                                                         |
+| `jobs.GaveUp(ctx)`                    | Returns at most 1,000 jobs that gave up, the newest first                                                                     |
+| `jobs.Retry(ctx, ids...)`             | Runs them again, with all their attempts                                                                                      |
+| `jobs.Forget(ctx, ids...)`            | Deletes them                                                                                                                  |
 
 `events` is a `*gusset.Events`, and `jobs` is a `*gusset.Jobs`. A constructor asks for them.
 
@@ -95,14 +96,14 @@ A `gusset.GaveUp` has the fields `ID`, `Handler`, `Payload`, `Error`, `Attempts`
 
 [`Only`](../guide/processes.md#separate-web-and-background-work) selects the work of a process.
 
-|                                                          | `web` | `background`            |
-| -------------------------------------------------------- | ----- | ----------------------- |
-| Routes and live connections                              | Yes   | Only health and metrics |
-| Send jobs and events                                     | Yes   | Yes                     |
-| `EventEverywhere` handlers                               | Yes   | Yes                     |
-| `Event` handlers, for events that this process publishes | Yes   | Yes                     |
-| Jobs, schedules, `h.Run`                                 | No    | Yes                     |
-| `Migrate`, `OnStart`, `OnStop`                           | Yes   | Yes                     |
+|                                                                         | `web` | `background`            |
+| ----------------------------------------------------------------------- | ----- | ----------------------- |
+| Routes and live connections                                             | Yes   | Only health and metrics |
+| Send jobs and events                                                    | Yes   | Yes                     |
+| `EventEverywhere` handlers                                              | Yes   | Yes                     |
+| `Event` and `AnyEvent` handlers, for events that this process publishes | Yes   | Yes                     |
+| Jobs, schedules, `h.Run`                                                | No    | Yes                     |
+| `Migrate`, `OnStart`, `OnStop`                                          | Yes   | Yes                     |
 
 ## Limits of live events
 
@@ -134,6 +135,7 @@ A browser adds the cookie for a page of each site. So the server compares the `O
 | Two handlers for one job                                    | `job events.MailAssignee has two handlers`                                                                                    |
 | One method two times                                        | `handler name "services.TaskService.clean" is used two times`                                                                 |
 | A function without a name                                   | `services.TaskService.RegisterHandlers.func1 has no stable name. Use a method, or set HandlerOptions.Name`                    |
+| Two `AnyEvent`                                              | `AnyEvent is called for services.HistoryService.record and for services.AuditService.record. Keep one`                        |
 | Wrong expression                                            | `services.TaskService.clean: schedule "0 3 * *": expected exactly 5 fields, found 4: [0 3 * *]`                               |
 | An interval with a part of a second                         | `services.TaskService.refresh: Every needs whole seconds, got 1.5s`                                                           |
 | A negative option                                           | `events.MailAssignee: Attempts, Timeout and Workers must not be negative`                                                     |

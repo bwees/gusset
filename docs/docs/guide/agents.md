@@ -294,6 +294,7 @@ func TestTheAssigneeGetsAMail(t *testing.T) {
 | `db.QueryContext(ctx, …)`, `db.BeginTx`        | `gusset.Conn(ctx, r.db).QueryContext(ctx, …)`, and `gusset.Tx`. A query on `db` is not in the transaction. In a `gusset.Tx` on SQLite, such a write waits for the transaction and fails.      |
 | `func(w http.ResponseWriter, r *http.Request)` | `func(ctx, In) (Out, error)`. For a file, a cookie or a header, return `web.File` or `web.Response` from a method of the controller. `r.Handle` is for a library with its own `http.Handler`. |
 | `http.Error(w, "…", 404)`                      | `return apperr.NotFound("task %d not found", id)`                                                                                                                                             |
+| `os.Exit(0)`, or a signal to the own process   | `s.process.Stop()`. The constructor asks for `*gusset.Process`.                                                                                                                               |
 | `os.Getenv("MAIL_SERVER")`                     | A field of the configuration with the tag `env`. The constructor asks for the configuration.                                                                                                  |
 | `time.Sleep` in a test                         | `a.Settle()` waits for the background work, and `a.Advance(time.Hour)` moves the time                                                                                                         |
 | A mock of a repository                         | The real repository with a new database, as in the test above. Only an outside system gets a fake, through an interface.                                                                      |
@@ -336,7 +337,7 @@ go list -m -f '{{.Dir}}' github.com/bwees/gusset
 - [guide/web-application.md](web-application.md): the files of a web application, or a different origin
 - [guide/api-document.md](api-document.md): a client from the OpenAPI document
 - [guide/database.md](database.md): an ORM, a driver, or work after the commit
-- [guide/events.md](events.md): an event for each process, or a handler that refuses a change
+- [guide/events.md](events.md): an event for each process, a history of all events, or a handler that refuses a change
 - [guide/background-work.md](background-work.md): attempts, a delay, `Unique`, an order key, or a change of a job
 - [guide/schedules.md](schedules.md): work at set times, after an interval, or in a loop
 - [guide/live-events.md](live-events.md): an event for a browser, with Socket.IO
@@ -349,7 +350,7 @@ go list -m -f '{{.Dir}}' github.com/bwees/gusset
 - [guide/testing-background-work.md](testing-background-work.md): the time, a failed job, or a live event in a test
 - [reference/test-kit.md](../reference/test-kit.md): a method or a message of the test kit
 - [reference/libraries.md](../reference/libraries.md): a library for something that gusset does not have
-- [operate/deploy.md](../operate/deploy.md): a deployment
+- [operate/deploy.md](../operate/deploy.md): a deployment, or a stop from your code
 - [project/upgrade.md](../project/upgrade.md): a new version of gusset
 
 ## Point to this page

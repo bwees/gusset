@@ -76,6 +76,7 @@ All calls are optional.
 | ------------------------------------------------------------ | ----------------------------------------------------------------- |
 | `h.Job(fn, gusset.HandlerOptions{})`, one time for each type | `func(ctx context.Context, job J) error`                          |
 | `h.Event(fn)`                                                | `func(ctx context.Context, event E) error`                        |
+| `h.AnyEvent(fn)`, at most one time in the application        | `func(ctx context.Context, event any) error`                      |
 | `h.EventEverywhere(fn)`                                      | `func(ctx context.Context, event E) error`                        |
 | `h.Every(interval, fn, gusset.HandlerOptions{})`             | `func(ctx context.Context) error`                                 |
 | `h.Schedule(times, fn, gusset.HandlerOptions{})`             | `func(ctx context.Context) error`                                 |

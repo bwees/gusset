@@ -156,7 +156,7 @@ Many parameters are a sign that a component does too much. Divide it.
 3. `OnStart` runs, in the same order.
 4. The background work and the web server start.
 
-`SIGINT` or `SIGTERM` stops the application in the opposite order. The web server stops first, so that no new request arrives. Then the background work stops, and `OnStop` runs. `Close` runs last, so the database is open until the end.
+`SIGINT`, `SIGTERM` or [your code](../operate/deploy.md#stop-from-your-code) stops the application in the opposite order. The web server stops first, so that no new request arrives. Then the background work stops, and `OnStop` runs. `Close` runs last, so the database is open until the end.
 
 An error of `Migrate` or `OnStart` stops the startup. gusset then stops all components that already started, and closes the database. An error of `OnStop` does not prevent the `OnStop` of the other components.
 

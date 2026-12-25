@@ -10,7 +10,7 @@ Tested:
 - A rule through an interface, also when a fake replaces it.
 - A fake does not hide a missing real component.
 - The todo application with its seven layers.
-- The order of `Migrate`, `OnStart`, `OnStop` and `Close`, and what occurs when one of them returns an error.
+- The order of `Migrate`, `OnStart`, `OnStop` and `Close`, and what occurs when one of them returns an error, or when a stop arrives during the start.
 - Each row of the [startup errors](../docs/docs/reference/interfaces.md#startup-errors), with the complete message. All errors are in one result.
 
 ## First application
@@ -137,6 +137,7 @@ Tested, with jobs in memory and in SQLite:
 - The rows and the job of a handler: saved after a commit, and not after a rollback.
 - An `EventEverywhere` handler runs one time, after the commit. On Postgres 18, it runs one time in each of three processes.
 - A handler that refuses a change, and a handler that adds a job.
+- `AnyEvent`: it gets nested events in the order of the `Publish` calls, also its own ones, and when gusset builds the publisher first. An error, `gusset.GaveUp`, and no internal event of gusset.
 - The circle and the startup error.
 
 Not tested: the time limit of `EventEverywhere`.
@@ -231,7 +232,7 @@ Tested:
 
 Tested:
 
-- The real binary: `/livez` and `/readyz` before, during and after the shutdown, `STOP_DELAY`, a request that ends during the shutdown, and `SIGTERM` and `SIGINT`.
+- The real binary: `/livez` and `/readyz` before, during and after the shutdown, `STOP_DELAY`, a request that ends during the shutdown, and `SIGTERM`, `SIGINT` and `Process.Stop`.
 - The metrics of a request, an unknown path, a job and the live connections.
 - The ID of a request in the log lines of its job, and an untrusted `X-Request-Id`.
 - A metric of the application, and both forms of a log line.

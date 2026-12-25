@@ -3,6 +3,7 @@ package pages_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -50,15 +51,44 @@ func (s *ProjectService) settingsChanged(context.Context, SettingsChanged) error
 	return s.log.Record("cache is empty")
 }
 
+// HistoryService records what occurs, in its order.
+type HistoryService struct {
+	events *gusset.Events
+	log    *gussettest.Calls[string]
+}
+
+type HistoryAdded struct{ Text string }
+
+func (s *HistoryService) RegisterHandlers(h *gusset.Handlers) { h.AnyEvent(s.record) }
+
+func (s *HistoryService) record(ctx context.Context, event any) error {
+	var text string
+	switch e := event.(type) {
+	case ProjectShared:
+		text = fmt.Sprintf("project %d is shared with user %d", e.ProjectID, e.UserID)
+	case UserDeleted:
+		text = fmt.Sprintf("user %d is deleted", e.UserID)
+	default:
+		return nil // also for HistoryAdded, which this method publishes
+	}
+	if err := s.log.Record(text); err != nil {
+		return err
+	}
+	return s.events.Publish(ctx, HistoryAdded{text})
+}
+
 type noConfig struct {
 	Web web.Config `envPrefix:"WEB_"`
 }
 
 func TestEventsOfThePages(t *testing.T) {
-	log := &gussettest.Calls[string]{}
+	log, history := &gussettest.Calls[string]{}, &gussettest.Calls[string]{}
 	a := gussettest.New(t, func(c noConfig) gusset.App {
 		return gusset.App{Modules: []gusset.Module{web.Module(c.Web), {Name: "projects", Layers: gusset.Layers{
-			"service": {func(jobs *gusset.Jobs) *ProjectService { return &ProjectService{jobs, log, []string{"Garden"}} }},
+			"service": {
+				func(jobs *gusset.Jobs) *ProjectService { return &ProjectService{jobs, log, []string{"Garden"}} },
+				func(events *gusset.Events) *HistoryService { return &HistoryService{events, history} },
+			},
 		}}}}
 	})
 	if err := a.Get[*gusset.Events]().Publish(t.Context(), UserDeleted{UserID: 1}); !errors.Is(err, apperr.ErrConflict) {
@@ -68,5 +98,8 @@ func TestEventsOfThePages(t *testing.T) {
 	a.Publish(SettingsChanged{})
 	if got := log.All(); !slices.Equal(got, []string{"mail", "cache is empty"}) {
 		t.Errorf("got %q", got)
+	}
+	if got := history.All(); !slices.Equal(got, []string{"user 1 is deleted", "project 1 is shared with user 2"}) {
+		t.Errorf("history: %q", got)
 	}
 }

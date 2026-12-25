@@ -17,6 +17,7 @@ import (
 	"github.com/bwees/gusset"
 	"github.com/bwees/gusset/apperr"
 	"github.com/bwees/gusset/internal/app"
+	"github.com/bwees/gusset/internal/events"
 	"github.com/bwees/gusset/internal/uploads"
 
 	tusd "github.com/tus/tusd/v2/pkg/handler"
@@ -45,8 +46,8 @@ type Config struct {
 
 // Module lets a route receive files in parts, with Router.Uploads of the package web.
 func Module(c Config) gusset.Module {
-	return gusset.Module{Name: "uploads", Layers: gusset.Layers{app.PartLayer: {func(clock *gusset.Clock, events *gusset.Events) (*engine, error) {
-		return newEngine(directory{path: cmp.Or(c.Dir, defaultDir), keep: cmp.Or(c.Keep, defaultKeep), clock: clock}, events)
+	return gusset.Module{Name: "uploads", Layers: gusset.Layers{app.PartLayer: {func(clock *gusset.Clock, bus *events.Bus) (*engine, error) {
+		return newEngine(directory{path: cmp.Or(c.Dir, defaultDir), keep: cmp.Or(c.Keep, defaultKeep), clock: clock}, bus)
 	}}}}
 }
 
@@ -55,13 +56,13 @@ func Module(c Config) gusset.Module {
 type engine struct {
 	routes map[string]uploads.Route
 	files  directory
-	events *gusset.Events
+	bus    *events.Bus
 	locks  *locks
 	tus    *tusd.UnroutedHandler
 }
 
-func newEngine(files directory, events *gusset.Events) (*engine, error) {
-	e := &engine{routes: map[string]uploads.Route{}, files: files, events: events, locks: &locks{held: map[string]holder{}}}
+func newEngine(files directory, bus *events.Bus) (*engine, error) {
+	e := &engine{routes: map[string]uploads.Route{}, files: files, bus: bus, locks: &locks{held: map[string]holder{}}}
 	composer := tusd.NewStoreComposer()
 	composer.UseCore(files)
 	composer.UseLocker(e.locks)
@@ -94,7 +95,7 @@ func (e *engine) RegisterHandlers(h *gusset.Handlers) {
 	h.EventEverywhere(e.clean)
 }
 
-func (e *engine) startClean(ctx context.Context) error { return e.events.Publish(ctx, clean{}) }
+func (e *engine) startClean(ctx context.Context) error { return e.bus.PublishEverywhere(ctx, clean{}) }
 
 func (e *engine) clean(ctx context.Context, _ clean) error {
 	ids, err := e.files.all()

@@ -9,7 +9,7 @@ Almost each application imports `github.com/bwees/gusset` and `github.com/bwees/
 
 | Package             | What you use from it                                                                                                                                                                   |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `gusset`            | `App`, `Module`, `Layers`, `Rules`, `Main`, `Tx`, `Conn`, `CurrentTx`, `AfterCommit`, `Events`, `Jobs`, `Handlers`, `Commands`, `Clock`, `RequestID`, `Secret`                         |
+| `gusset`            | `App`, `Module`, `Layers`, `Rules`, `Main`, `Tx`, `Conn`, `CurrentTx`, `AfterCommit`, `Events`, `Jobs`, `Handlers`, `Commands`, `Clock`, `Process`, `RequestID`, `Secret`              |
 | `gusset/web`        | `Module`, `Config`, `Router`, `Route`, `RateLimit`, `Inputs`, `Middleware`, `Live`, `Client`, access rules, `UserOf`, `WriteError`, `File`, `Stream`, `Response`, `NewCookie`, `Token` |
 | `gusset/river`      | `Module`, `SQLite`, `Postgres`. An application with jobs in memory does not import it.                                                                                                 |
 | `gusset/broadcast`  | `Postgres`, for more than one process                                                                                                                                                  |

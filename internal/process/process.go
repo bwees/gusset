@@ -57,6 +57,8 @@ type Info struct {
 	Port uint16
 	// WebAddress replaces the address of the web server in a test.
 	WebAddress string
+	// Stop asks for the same stop as SIGTERM.
+	Stop func()
 }
 
 const (

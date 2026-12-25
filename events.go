@@ -13,7 +13,7 @@ import (
 // Events calls the handlers of an event. A component asks for it in its constructor.
 type Events struct{ bus *events.Bus }
 
-// Publish calls each Event handler of E now, one after the other. The first error stops the others and goes to the caller. In
+// Publish calls the AnyEvent handler and then each Event handler of E now, one after the other. The first error stops the others and goes to the caller. In
 // a gusset.Tx, the handlers use the same transaction, and an error rolls it back. The EventEverywhere handlers run after the
 // commit.
 func (e *Events) Publish[E any](ctx context.Context, event E) error { return e.bus.Publish(ctx, event) }
@@ -32,6 +32,12 @@ type Broadcaster interface {
 // work, or work that can fail, add a job in fn.
 func (h *Handlers) Event[E any](fn func(context.Context, E) error) {
 	h.bus.Handle(reflect.TypeFor[E](), func(ctx context.Context, event any) error { return fn(ctx, event.(E)) })
+}
+
+// AnyEvent runs fn inside each Publish, before the Event handlers of the event. It is for a history or an audit log: fn gets the
+// events in the order of the Publish calls, also when a handler publishes an event. An application can have one.
+func (h *Handlers) AnyEvent(fn func(ctx context.Context, event any) error) {
+	h.bus.HandleAny(funcname.Of(fn), fn)
 }
 
 // EventEverywhere runs fn in each process after the commit. It runs one time, and a process that is not connected misses the

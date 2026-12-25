@@ -29,6 +29,7 @@ var ownModule = app.Module{Name: "gusset", Layers: map[string][]any{app.PartLaye
 	newCore,
 	func(m *metrics.Metrics) *prometheus.Registry { return m.Registry },
 	func(c *clock.Clock) *Clock { return &Clock{c} },
+	func(i process.Info) *Process { return &Process{i.Stop} },
 	func(b *events.Bus) *Events { return &Events{b} },
 	func(q *jobs.Queue) *Jobs { return &Jobs{q} },
 	func() *rooms.Rooms { return &rooms.Rooms{} },
@@ -64,7 +65,7 @@ func (c *core) Methods() []app.Method {
 }
 
 func (c *core) Check() error {
-	errs := []error{c.info.Check(), c.commands.Check()}
+	errs := []error{c.info.Check(), c.commands.Check(), c.bus.Check()}
 	if c.info.Only != "" && c.bus.NeedsAllProcesses() && c.bus.Between() == nil {
 		errs = append(errs, fmt.Errorf("Only is %q, and EventEverywhere handlers need all processes. Add broadcast.Postgres()", c.info.Only))
 	}

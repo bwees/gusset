@@ -54,7 +54,8 @@ type App struct {
 	queue *jobs.Queue
 	flush *flusher
 	// patience is the longest time for the work of one Settle.
-	patience time.Duration
+	patience      time.Duration
+	stopRequested atomic.Bool
 
 	mu     sync.Mutex
 	now    time.Time
@@ -80,7 +81,7 @@ func New[C any](t testing.TB, build func(C) gusset.App, options ...Options[C]) *
 		t.Fatalf("the configuration of the test is not correct: %v", err)
 	}
 	a := &App{t: t, now: start, flush: &flusher{seen: map[string]bool{}}, patience: settleTime}
-	s := build(c).Spec(c, clock.Stopped(a.Now), process.Info{WebAddress: anyPort})
+	s := build(c).Spec(c, clock.Stopped(a.Now), process.Info{WebAddress: anyPort, Stop: func() { a.stopRequested.Store(true) }})
 	s.Fakes = o.Fakes
 	s.Modules = append(s.Modules, app.Module{Name: "gussettest", Layers: map[string][]any{app.PartLayer: {func() *flusher { return a.flush }}}})
 	if a.app, err = app.New(s); err != nil {
@@ -156,6 +157,9 @@ func (a *App) Command(name string, args ...string) (string, error) {
 	err := a.Get[*command.Set]().Run(jobs.InCommand(a.t.Context()), name, args, &out)
 	return strings.TrimSuffix(out.String(), "\n"), err
 }
+
+// StopRequested says if the application called Stop of gusset.Process. In a test, the application continues to run.
+func (a *App) StopRequested() bool { return a.stopRequested.Load() }
 
 // Now is the time of the application. It changes only with Advance.
 func (a *App) Now() time.Time {
@@ -273,7 +277,7 @@ func (f *flusher) arrived(id string) bool {
 
 func (f *flusher) wait(bus *events.Bus, end time.Time) error {
 	id := rand.Text()
-	if err := bus.Publish(context.Background(), flushed{id}); err != nil {
+	if err := bus.PublishEverywhere(context.Background(), flushed{id}); err != nil {
 		return err
 	}
 	for ; time.Now().Before(end); time.Sleep(settlePoll) {
