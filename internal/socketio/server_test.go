@@ -1,12 +1,14 @@
 package socketio_test
 
 import (
+	"bufio"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"io"
 	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -531,6 +533,37 @@ type stuck struct {
 
 func (s stuck) Write([]byte) (int, error)      { s.duringWrite(); return 0, os.ErrDeadlineExceeded }
 func (stuck) SetWriteDeadline(time.Time) error { return nil }
+
+func TestAClientIsSlowWhenAWriteEndsAfterItsTime(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var slow atomic.Int32
+		s := socketio.New(socketio.Options{SignIn: signIn, WriteTimeout: writeDelay / 2, OnSlow: func() { slow.Add(1) }})
+		server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { s.ServeHTTP(late{w}, r) }))
+		dial(t, server, socketURL, http.Header{"User": {"ann"}})
+		time.Sleep(2 * writeDelay)
+		if err := s.Close(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got := slow.Load(); got != 1 {
+			t.Errorf("%d slow clients, want 1", got)
+		}
+	})
+}
+
+const writeDelay = 2 * time.Second
+
+// late takes the data of a WebSocket after writeDelay, without an error.
+type late struct{ http.ResponseWriter }
+
+func (l late) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	conn, buffer, err := http.NewResponseController(l.ResponseWriter).Hijack()
+	return conn, bufio.NewReadWriter(buffer.Reader, bufio.NewWriter(lateWriter{})), err
+}
+
+type lateWriter struct{}
+
+func (lateWriter) Write(data []byte) (int, error) { time.Sleep(writeDelay); return len(data), nil }
 
 func TestAClientThatDoesNotAnswerAPingIsClosed(t *testing.T) {
 	onEach(t, func(t *testing.T, transport string) {
