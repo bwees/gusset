@@ -350,8 +350,12 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request, transport strin
 			c.cancel()
 			return // accept wrote the answer
 		}
-		c.enqueue(c.open())
 		c.turn.Lock()
+		// The official client gets this packet also after the end of c. Without it, a close is not an event, and the client waits
+		// 20 seconds: https://github.com/socketio/socket.io/blob/main/packages/socket.io-client/lib/manager.ts
+		if c.write(context.WithoutCancel(c.ctx), socket, c.open()) != nil {
+			c.cancel()
+		}
 		c.serveWebSocket(socket)
 	}
 }

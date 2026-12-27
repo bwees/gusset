@@ -45,7 +45,7 @@ func (c *Connection) serveWebSocket(socket *websocket.Conn) {
 		case <-c.ctx.Done():
 			return
 		case frame := <-c.queue:
-			if c.write(socket, frame) != nil {
+			if c.write(c.ctx, socket, frame) != nil {
 				return
 			}
 			if isLast(frame) {
@@ -62,7 +62,7 @@ func (c *Connection) upgrade(socket *websocket.Conn) bool {
 	// the WebSocket closes too early: https://github.com/socketio/socket.io/blob/main/packages/engine.io-client/lib/socket.ts
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(c.ctx), c.server.opts.WriteTimeout)
 	defer cancel()
-	if _, data, err := socket.Read(ctx); err != nil || string(data) != packetPing+probe || c.write(socket, []byte(packetPong+probe)) != nil {
+	if _, data, err := socket.Read(ctx); err != nil || string(data) != packetPing+probe || c.write(c.ctx, socket, []byte(packetPong+probe)) != nil {
 		return false
 	}
 	go func() { // answers the open poll, and the ones that the client sends before it reads the answer to its probe
@@ -78,8 +78,8 @@ func (c *Connection) upgrade(socket *websocket.Conn) bool {
 	return err == nil && string(data) == packetUpgrade && c.turn.TryLock()
 }
 
-func (c *Connection) write(socket *websocket.Conn, frame []byte) error {
-	ctx, cancel := context.WithTimeout(c.ctx, c.server.opts.WriteTimeout)
+func (c *Connection) write(ctx context.Context, socket *websocket.Conn, frame []byte) error {
+	ctx, cancel := context.WithTimeout(ctx, c.server.opts.WriteTimeout)
 	defer cancel()
 	err := socket.Write(ctx, websocket.MessageText, frame)
 	// The library closes the socket at the deadline, also when the write ends without an error: https://github.com/coder/websocket/blob/v1.8.17/conn.go#L177
