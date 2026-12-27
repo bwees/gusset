@@ -466,6 +466,28 @@ func TestTheServerCloses(t *testing.T) {
 	})
 }
 
+func TestAWebSocketGetsTheOpenPacketWhenTheServerCloses(t *testing.T) {
+	t.Parallel()
+	s := socketio.New(socketio.Options{SignIn: signIn})
+	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { s.ServeHTTP(closing{w, s}, r) }))
+	socket, _ := dial(t, server, socketURL, http.Header{"User": {"ann"}})
+	if opened := socket.next(); !strings.HasPrefix(opened, "0{") {
+		t.Fatalf("open packet %q", opened)
+	}
+	client{t, socket}.expect("closed")
+}
+
+// closing closes the server during the handshake of a WebSocket.
+type closing struct {
+	http.ResponseWriter
+	server *socketio.Server
+}
+
+func (c closing) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	_ = c.server.Close(context.Background())
+	return http.NewResponseController(c.ResponseWriter).Hijack()
+}
+
 func TestASlowClientDoesNotStopTheOthers(t *testing.T) {
 	onEach(t, func(t *testing.T, transport string) {
 		var slow atomic.Int32
