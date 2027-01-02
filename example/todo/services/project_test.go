@@ -1,10 +1,13 @@
 package services_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/bwees/gusset"
+	"github.com/bwees/gusset/apperr"
 	"github.com/bwees/gusset/example/todo/events"
+	"github.com/bwees/gusset/example/todo/repositories"
 	"github.com/bwees/gusset/example/todo/schema"
 	"github.com/bwees/gusset/example/todo/services"
 	"github.com/bwees/gusset/example/todo/todotest"
@@ -59,6 +62,10 @@ func TestErrorsOfTheDatabase(t *testing.T) {
 	share := services.ShareProject{ID: garden.ID, UserID: bob.ID}
 	a.As(ann).Post[gusset.None]("/projects/{id}/members", share)
 	a.As(ann).Fails("conflict", "POST", "/projects/{id}/members", share)
+	noOwner := &schema.Project{OwnerID: schema.NewID[schema.User](), Name: "Cellar"}
+	if err := a.Get[*repositories.ProjectRepository]().Create(t.Context(), noOwner); !errors.Is(err, apperr.ErrConflict) {
+		t.Error(err)
+	}
 
 	unknown := services.ProjectByID{ID: schema.NewID[schema.Project]()}
 	if missing := a.As(ann).Fails("not_found", "GET", "/projects/{id}", unknown); missing.Detail != "project not found" {
